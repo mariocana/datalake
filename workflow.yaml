@@ -169,17 +169,6 @@ bronze:
     partition: [symbol, year, month]
     notes: VIX, VIX9D, VIX1D, VIX3M, VXN daily OHLC, stamped 16:15 ET (no look-ahead)
 
-  cboe_option_chain:
-    source: cboe
-    grain: snapshot (Railway cron 02:20 / 09:20 / 10:00 / 15:40 ET + on demand)
-    partition: [symbol, year, month]
-    notes: |
-      SPX/SPXW chain, expiries <= 90d, strikes +-20% of spot. One timestamp
-      per snapshot (download time UTC). CBOE serves only the current chain:
-      this table IS our option history. Basis for GEX levels and EM.
-      Cloud job cloud/chain_job.py writes parquet to R2; applications/cloud_sync.py
-      merges them here (also run by contesto.py). The Mac is the only Delta writer.
-
   squeezemetrics:
     source: squeezemetrics
     grain: 1d
@@ -589,13 +578,6 @@ gold:
       - keeps the Friday-release timestamp — as-of joins onto price bars stay look-ahead free
       - "UI: applications/cot_desk (Flask, local) — pairs, matrices, top-3, Claude review"
 
-  em_0dte/snapshot:
-    from: [bronze/cboe_option_chain]
-    transforms:
-      - one row per snapshot with a same-day SPXW expiry, full rebuild (gold/options.py)
-      - forward from put-call parity (pre-open `spot` is yesterday's close), ATM straddle interpolated at the forward
-      - em_pct = straddle / forward; pre_open = before 09:30 ET
-
   earnings_screener/1d:
     from: [bronze/nasdaq_earnings_calendar, bronze/nasdaq_earnings_surprise, bronze/nasdaq_stock_daily]
     transforms:
@@ -626,14 +608,6 @@ gold:
     transforms:
       - every tracked fund: latest period, in the quarter or stale, positions, book value
 
-  daily_context/1d:
-    from: [silver/multicharts_ohlcv, bronze/cboe_index_daily, bronze/squeezemetrics, bronze/nasdaq_index_daily]
-    transforms:
-      - one row per (ES|NQ, cash trading day), full rebuild each run (historical/daily_context.py)
-      - session windows asia / london (09:00-13:30 Rome) / overnight / IB / RTH (08:30-15:00 CT) / MOC (14:50-15:00 CT)
-      - previous-day VIX/VIX9D/VIX1D/VIX3M/VXN + GEX/DIX via as-of join on date - 1 (no look-ahead), percentiles vs prior 252 days
-      - em = real cash close (SPX / NDX) x IV / sqrt(252); points from back-adjusted bars are exact (additive shift)
-      - columns grouped by availability (before London / before NY / outcomes); filter complete = true for studies
 
 # Reference tables: no time series, no partitions, one row per key.
 # Not shown in the dashboard graph (it only draws bronze/silver/gold).

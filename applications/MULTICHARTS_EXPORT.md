@@ -62,7 +62,7 @@ sola assenza attesa.
 6. Sul Mac:
    - storico @ES / @NQ riesportato: `.venv/bin/python applications/historical/multicharts.py --replace`
      poi `.venv/bin/python applications/historical/ohlcv_gold.py` (ricostruisce
-     il gold da zero) e `daily_context.py`;
+     il gold da zero);
    - recente di ogni giorno: `.venv/bin/python applications/historical/multicharts.py`
      (o `raccolta.sh gold`). Lo script avvisa se trova ancora
      buchi ricorrenti o venerdì corti; il dettaglio è in

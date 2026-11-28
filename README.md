@@ -105,7 +105,6 @@ The frontend lives in `fe/`: one page with tabs for this data and the COT and Eq
 | Job | When | What |
 |-----|------|------|
 | `com.mario.datalake.daily` | weekdays 07:30 | VIX indices + SqueezeMetrics GEX |
-| `com.mario.datalake.chain` | weekdays 08:20, 15:20, 16:00, 21:40 | SPX option chain snapshot |
 | `com.mario.datalake.maintain` | Sunday 03:15 | compact + vacuum |
 
 Install one with:
