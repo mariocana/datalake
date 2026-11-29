@@ -11,6 +11,8 @@ La raccolta (src/datalake/raccolta.py) si comanda dalla scheda Raccolta di Mario
     POST /api/raccolta/<id>?modo=...    fa partire un lavoro (uno alla volta)
     GET  /api/raccolta/<id>/log         il log, anche mentre gira
     PUT  /api/raccolta/multicharts/file/<nome>.csv   carica un CSV del VPS in DATA_ROOT/multicharts/
+    GET  /api/raccolta/multicharts/file/<nome>.csv   lo stesso CSV, per il motore del Lab (backtest-engine);
+                                                     HEAD per dimensione, data ed ETag senza scaricarlo
 e un pianificatore in un thread fa partire da solo quelli con un orario. Al primo avvio, con il
 volume vuoto, "daily" parte subito. DATALAKE_SCHEDULER=0 spegne il pianificatore (in locale).
 """
@@ -23,6 +25,7 @@ import time
 from datetime import datetime
 
 from fastapi import HTTPException, Request
+from fastapi.responses import FileResponse
 
 from datalake import raccolta
 from datalake.config import BRONZE_ROOT, DATA_ROOT
@@ -67,6 +70,17 @@ async def raccolta_carica(nome: str, request: Request):
         raise HTTPException(400, "file vuoto")
     tmp.replace(raccolta.MC_DIR / nome)
     return {"nome": nome, "mb": round(n / 1e6, 1)}
+
+
+@app.api_route("/api/raccolta/multicharts/file/{nome}", methods=["GET", "HEAD"])
+def raccolta_scarica(nome: str):
+    """Il CSV così come l'ha caricato il VPS. Il Lab lo tiene in cache e lo riscarica quando cambia l'ETag."""
+    if not raccolta.nome_ammesso(nome):
+        raise HTTPException(400, f"{nome}: nome non previsto (vedi applications/symbols.py, MC_FILES)")
+    p = raccolta.MC_DIR / nome
+    if not p.is_file():
+        raise HTTPException(404, f"{nome}: non ancora caricato")
+    return FileResponse(p, media_type="text/csv", filename=nome)
 
 
 def pianificatore() -> None:
