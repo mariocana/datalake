@@ -189,6 +189,3 @@ dashboard/node_modules/
 # La regola "lib/" qui sopra (Python) escludeva anche il codice del frontend
 !dashboard/src/lib/
 
-# frontend (fe/)
-fe/web/node_modules/
-fe/web/dist/

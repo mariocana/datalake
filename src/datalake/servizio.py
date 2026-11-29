@@ -1,0 +1,108 @@
+"""datalake come servizio (Railway): l'API del dashboard, i desk COT ed Equity e la raccolta.
+
+    python -m datalake.servizio            # PORT (default 8000), dati in DATALAKE_DATA_ROOT
+
+Su Railway non ha un dominio pubblico: lo raggiunge solo mario-desk, sulla rete privata
+(datalake.railway.internal), che mette la password davanti a tutto. Per questo ascolta su
+"::" (IPv6 e IPv4 insieme) e non ha una password sua.
+
+La raccolta (src/datalake/raccolta.py) si comanda dalla scheda Raccolta di Mario Desk:
+    GET  /api/raccolta                  lavori, orari, ultimo esito, chiavi mancanti, file MultiCharts
+    POST /api/raccolta/<id>?modo=...    fa partire un lavoro (uno alla volta)
+    GET  /api/raccolta/<id>/log         il log, anche mentre gira
+    PUT  /api/raccolta/multicharts/file/<nome>.csv   carica un CSV del VPS in DATA_ROOT/multicharts/
+e un pianificatore in un thread fa partire da solo quelli con un orario. Al primo avvio, con il
+volume vuoto, "daily" parte subito. DATALAKE_SCHEDULER=0 spegne il pianificatore (in locale).
+"""
+from __future__ import annotations
+
+import os
+import socket
+import threading
+import time
+from datetime import datetime
+
+from fastapi import HTTPException, Request
+
+from datalake import raccolta
+from datalake.config import BRONZE_ROOT, DATA_ROOT
+from datalake.dashboard.server import app
+
+@app.get("/health")
+def health():
+    return {"ok": True}
+
+
+@app.get("/api/raccolta")
+def raccolta_elenco():
+    return raccolta.elenco()
+
+
+@app.post("/api/raccolta/{id_}")
+def raccolta_avvia(id_: str, modo: str = ""):
+    motivo = raccolta.avvia(id_, modo)
+    if motivo:
+        raise HTTPException(409, motivo)
+    return {"avviato": id_}
+
+
+@app.get("/api/raccolta/{id_}/log")
+def raccolta_log(id_: str):
+    return raccolta.log(id_)
+
+
+@app.put("/api/raccolta/multicharts/file/{nome}")
+async def raccolta_carica(nome: str, request: Request):
+    if not raccolta.nome_ammesso(nome):
+        raise HTTPException(400, f"{nome}: nome non previsto (vedi applications/symbols.py, MC_FILES)")
+    raccolta.MC_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = raccolta.MC_DIR / f".{nome}.parziale"
+    n = 0
+    with open(tmp, "wb") as f:
+        async for pezzo in request.stream():
+            f.write(pezzo)
+            n += len(pezzo)
+    if n == 0:
+        tmp.unlink(missing_ok=True)
+        raise HTTPException(400, "file vuoto")
+    tmp.replace(raccolta.MC_DIR / nome)
+    return {"nome": nome, "mb": round(n / 1e6, 1)}
+
+
+def pianificatore() -> None:
+    adesso = datetime.now(raccolta.ROMA)
+    # i lavori gia' passati oggi non ripartono a ogni riavvio del container...
+    fatti = {lav: adesso.date().isoformat() for lav in raccolta.da_fare(adesso, {})}
+    # ...tranne la prima raccolta su un volume vuoto
+    if not (BRONZE_ROOT / "cboe_index_daily").exists():
+        raccolta.avvia("daily", origine="primo avvio", attendi=True)
+    while True:
+        adesso = datetime.now(raccolta.ROMA)
+        for id_ in raccolta.da_fare(adesso, fatti):
+            # se sta girando un lavoro lanciato dalla pagina, si riprova al giro dopo
+            if raccolta.avvia(id_, origine="orario", attendi=True) is None:
+                fatti[id_] = adesso.date().isoformat()
+        time.sleep(60)
+
+
+def main() -> None:
+    import uvicorn
+    porta = int(os.getenv("PORT", "8000"))
+    host = os.getenv("HOST") or ("::" if os.getenv("RAILWAY_SERVICE_ID") else "127.0.0.1")
+    DATA_ROOT.mkdir(parents=True, exist_ok=True)
+    if os.getenv("DATALAKE_SCHEDULER", "1") != "0":
+        threading.Thread(target=pianificatore, daemon=True).start()
+    print(f"datalake su [{host}]:{porta}, dati in {DATA_ROOT}", flush=True)
+    if host != "::":
+        uvicorn.run(app, host=host, port=porta, log_level="warning")
+        return
+    # uvicorn da solo su "::" ascolta solo IPv6: il socket doppio (IPv6 + IPv4) lo apriamo noi
+    sock = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+    sock.bind(("::", porta))
+    uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[sock])
+
+
+if __name__ == "__main__":
+    main()

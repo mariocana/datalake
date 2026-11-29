@@ -38,7 +38,7 @@ poetry install --without geo,research,desk,dashboard # core pipeline only
 | Group       | For                                                         |
 |-------------|-------------------------------------------------------------|
 | (core)      | bronze/silver/gold, connectors, live runners                |
-| `dashboard` | the API behind the lab's single page (`fe/`): FastAPI + DuckDB |
+| `dashboard` | the API behind Mario Desk (`../mario-desk/`): FastAPI + DuckDB |
 | `geo`       | Sentinel-2 / USDA CDL connectors, `examples/satelite_exercise` |
 | `research`  | notebooks, `applications/live/ml_based_strategy` (scikit-learn model) |
 | `desk`      | `applications/cot_desk` (Flask + Anthropic)                 |
@@ -88,7 +88,7 @@ the same range never creates duplicates.
 poetry run python applications/historical/binance.py   # backfill a source
 poetry run python applications/historical/binance_um.py  # USDⓈ-M perpetual OHLCV + funding (2019 head via REST)
 poetry run python applications/live/macro.py           # a live strategy
-./start_frontends.sh                                   # the lab's single page, http://127.0.0.1:8000
+poetry run python -m datalake.servizio               # API + COT/Equity desks + collection, http://127.0.0.1:8000
 poetry run maintain                                    # compact + vacuum all tables
 poetry run python examples/reference/seed_instruments.py  # create/update reference/instruments
 poetry run python applications/historical/multicharts.py [--full | --replace]  # @ES/@NQ export; --replace after a re-export
@@ -96,7 +96,19 @@ poetry run python applications/historical/ohlcv_gold.py  # plain OHLCV gold read
 poetry run python applications/historical/multicharts_rolls.py  # ES/NQ contracts → rolls + continuous gold, check vs @ES
 ```
 
-The frontend lives in `fe/`: one page with tabs for this data and the COT and Equity desks. `./start_frontends.sh` builds and starts it.
+The frontend is not here any more (29/11/2026): it is `../mario-desk/`, one page with tabs for this data,
+the COT and Equity desks and cboe-gex. Locally `../mario-desk/avvia.sh` starts everything.
+
+### On Railway
+
+`Dockerfile` + `railway.json` run `python -m datalake.servizio`: the dashboard API, the COT and Equity
+desks and the data collection (`src/datalake/raccolta.py`), driven from Mario Desk's Raccolta tab:
+one button per source, its schedule, last result and log, plus the MultiCharts CSV upload. A thread
+runs the scheduled ones (daily, earnings, insiders, 13F, COT, maintain). On an empty volume the first
+`daily` runs at boot. The service has no public domain and no password:
+only mario-desk reaches it, on Railway's private network. Variables: a volume mounted on `/data`
+(`DATALAKE_DATA_ROOT=/data` is set in the image), `PORT=8080`, `SEC_USER_AGENT` (insiders, 13F) and `ANTHROPIC_API_KEY` for the COT
+desk's AI notes.
 
 ### Scheduled jobs (macOS)
 

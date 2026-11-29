@@ -1,0 +1,11 @@
+.venv/
+data/
+.env
+.git/
+.pytest_cache/
+**/__pycache__/
+fe/
+tests/
+examples/
+launchd/
+node_modules/
