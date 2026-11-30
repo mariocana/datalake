@@ -103,8 +103,11 @@ the COT and Equity desks and cboe-gex. Locally `../mario-desk/avvia.sh` starts e
 
 `Dockerfile` + `railway.json` run `python -m datalake.servizio`: the dashboard API, the COT and Equity
 desks and the data collection (`src/datalake/raccolta.py`), driven from Mario Desk's Raccolta tab:
-one button per source, its schedule, last result and log, plus the MultiCharts CSV upload. A thread
-runs the scheduled ones (earnings, insiders, 13F, COT, maintain). VIX, GEX and DIX are not
+one button per source, its schedule, last result and log, plus the MultiCharts CSV upload. For each
+source the tab chooses whether it runs by itself, on which days and at what time (`PUT
+/api/raccolta/<id>/orario`, saved in `DATA_ROOT/raccolta/orari.json`; the defaults are in `LAVORI`). A thread
+runs the automatic ones, unless `DATALAKE_SCHEDULER=0`: the local compose (mario-desk/locale) always sets it,
+because the Mac is not always on, and there everything starts from the button. VIX, GEX and DIX are not
 collected here any more (30/11/2026): cboe-gex downloads them itself (`contesto.py`). The service has no public domain and no password:
 only mario-desk reaches it, on Railway's private network. Variables: a volume mounted on `/data`
 (`DATALAKE_DATA_ROOT=/data` is set in the image), `PORT=8080`, `SEC_USER_AGENT` (insiders, 13F) and `ANTHROPIC_API_KEY` for the COT

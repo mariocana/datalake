@@ -9,12 +9,13 @@ Su Railway non ha un dominio pubblico: lo raggiunge solo mario-desk, sulla rete 
 La raccolta (src/datalake/raccolta.py) si comanda dalla scheda Raccolta di Mario Desk:
     GET  /api/raccolta                  lavori, orari, ultimo esito, chiavi mancanti, file MultiCharts
     POST /api/raccolta/<id>?modo=...    fa partire un lavoro (uno alla volta)
+    PUT  /api/raccolta/<id>/orario      {automatico, giorni, ora}: se e quando parte da solo
     GET  /api/raccolta/<id>/log         il log, anche mentre gira
     PUT  /api/raccolta/multicharts/file/<nome>.csv   carica un CSV del VPS in DATA_ROOT/multicharts/
     GET  /api/raccolta/multicharts/file/<nome>.csv   lo stesso CSV, per il motore del Lab (backtest-engine);
                                                      HEAD per dimensione, data ed ETag senza scaricarlo
-e un pianificatore in un thread fa partire da solo quelli con un orario. DATALAKE_SCHEDULER=0 spegne
-il pianificatore (in locale). VIX, GEX e DIX non sono più qui: li scarica cboe-gex (contesto.py).
+e un pianificatore in un thread fa partire da solo quelli automatici, al loro orario. DATALAKE_SCHEDULER=0
+spegne il pianificatore: in locale e' sempre spento (il Mac non e' sempre acceso), e tutto parte dal bottone. VIX, GEX e DIX non sono più qui: li scarica cboe-gex (contesto.py).
 """
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ from datetime import datetime
 
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
 from datalake import raccolta
 from datalake.config import DATA_ROOT
@@ -47,6 +49,22 @@ def raccolta_avvia(id_: str, modo: str = ""):
     if motivo:
         raise HTTPException(409, motivo)
     return {"avviato": id_}
+
+
+class Orario(BaseModel):
+    automatico: bool
+    giorni: list[int]
+    ora: str
+
+
+@app.put("/api/raccolta/{id_}/orario")
+def raccolta_orario(id_: str, o: Orario):
+    try:
+        return raccolta.imposta_orario(id_, o.automatico, o.giorni, o.ora)
+    except KeyError:
+        raise HTTPException(404, "lavoro sconosciuto")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @app.get("/api/raccolta/{id_}/log")

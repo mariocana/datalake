@@ -5,7 +5,10 @@ sottoprocessi con lo stesso Python del servizio). Un lavoro alla volta: chi arri
 altro gira riceve "occupato". Lo stato (ultimo avvio, esito, durata, coda del log) sta in
 DATA_ROOT/raccolta/stato.json, cosi' sopravvive ai riavvii del container.
 
-Orari (Europe/Rome) per il pianificatore di servizio.py; None = solo dal bottone.
+Orari (Europe/Rome) per il pianificatore di servizio.py. Quelli di LAVORI sono i valori di partenza
+(None = solo dal bottone); dalla scheda Raccolta si sceglie per ogni fonte se gira da sola, in che giorni
+e a che ora, e la scelta sta in DATA_ROOT/raccolta/orari.json. Il pianificatore gira solo se
+DATALAKE_SCHEDULER non e' "0": in locale e' spento (il Mac non e' sempre acceso), e tutto parte a mano.
 Le chiavi (SEC_USER_AGENT...) si mettono nelle Variables del servizio su Railway:
 la pagina dice quali mancano.
 
@@ -32,9 +35,11 @@ PROGETTO = Path(__file__).resolve().parents[2]
 STORICO = PROGETTO / "applications" / "historical"
 ROMA = ZoneInfo("Europe/Rome")
 STATO = DATA_ROOT / "raccolta" / "stato.json"
+ORARI = DATA_ROOT / "raccolta" / "orari.json"       # le scelte della pagina, separate dallo stato dei giri
 MC_DIR = DATA_ROOT / "multicharts"
 RIGHE_LOG = 400
 FERIALI = (0, 1, 2, 3, 4)
+ORA_DI_PARTENZA = (FERIALI, 8, 0)    # l'orario proposto a chi parte senza: resta spento finche' non lo accendi
 
 
 @dataclass(frozen=True)
@@ -76,6 +81,7 @@ LAVORI: list[Lavoro] = [
 PER_ID = {lav.id: lav for lav in LAVORI}
 
 _lock = threading.Lock()
+_lock_orari = threading.Lock()
 _in_corso: dict = {}                 # {"id", "avviato", "log": deque} del lavoro che gira
 
 
@@ -91,6 +97,54 @@ def _scrivi(stato: dict) -> None:
     tmp = STATO.with_suffix(".tmp")
     tmp.write_text(json.dumps(stato, indent=1))
     tmp.replace(STATO)
+
+
+def pianificatore_acceso() -> bool:
+    return os.getenv("DATALAKE_SCHEDULER", "1") != "0"
+
+
+def _leggi_orari() -> dict:
+    try:
+        return json.loads(ORARI.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def orario(lav: Lavoro, salvati: dict | None = None) -> dict:
+    """L'orario in vigore di un lavoro: quello scelto dalla pagina, altrimenti quello di LAVORI.
+    {automatico, giorni (0=lun), ora "HH:MM", modificato (ISO, solo se scelto dalla pagina)}."""
+    s = (_leggi_orari() if salvati is None else salvati).get(lav.id)
+    if s:
+        return {"automatico": bool(s["automatico"]), "giorni": list(s["giorni"]), "ora": s["ora"],
+                "modificato": s.get("modificato")}
+    g, h, m = lav.orario or ORA_DI_PARTENZA
+    return {"automatico": lav.orario is not None, "giorni": list(g), "ora": f"{h:02d}:{m:02d}", "modificato": None}
+
+
+def imposta_orario(id_: str, automatico: bool, giorni: list[int], ora: str) -> dict:
+    """Salva la scelta della pagina. ValueError se non va bene."""
+    lav = PER_ID.get(id_)
+    if lav is None:
+        raise KeyError(id_)
+    try:
+        h, m = (int(x) for x in ora.split(":"))
+        ok = len(ora) == 5 and 0 <= h <= 23 and 0 <= m <= 59
+    except ValueError:
+        ok = False
+    if not ok:
+        raise ValueError(f"ora {ora!r}: serve HH:MM")
+    giorni = sorted(set(giorni))
+    if not giorni or any(not isinstance(d, int) or not 0 <= d <= 6 for d in giorni):
+        raise ValueError("giorni: almeno uno, da 0 (lun) a 6 (dom)")
+    with _lock_orari:
+        tutti = _leggi_orari()
+        tutti[id_] = {"automatico": bool(automatico), "giorni": giorni, "ora": ora,
+                      "modificato": datetime.now(ROMA).isoformat(timespec="seconds")}
+        ORARI.parent.mkdir(parents=True, exist_ok=True)
+        tmp = ORARI.with_suffix(".tmp")
+        tmp.write_text(json.dumps(tutti, indent=1))
+        tmp.replace(ORARI)
+    return orario(lav, tutti)
 
 
 def mancanti(lav: Lavoro) -> list[str]:
@@ -112,6 +166,7 @@ def file_multicharts() -> list[dict]:
 
 def elenco() -> dict:
     stato = _leggi()
+    salvati = _leggi_orari()
     with _lock:
         corrente = dict(_in_corso) if _in_corso else None
     lavori = []
@@ -119,14 +174,13 @@ def elenco() -> dict:
         s = stato.get(lav.id, {})
         lavori.append({
             "id": lav.id, "nome": lav.nome, "descrizione": lav.descrizione, "modi": list(lav.modi),
-            "orario": None if lav.orario is None else
-            {"giorni": list(lav.orario[0]), "ora": f"{lav.orario[1]:02d}:{lav.orario[2]:02d}"},
+            "orario": orario(lav, salvati),
             "chiavi_mancanti": mancanti(lav),
             "in_corso": bool(corrente and corrente["id"] == lav.id),
             "ultimo": s or None,
         })
     return {"lavori": lavori, "in_corso": corrente and {k: corrente[k] for k in ("id", "avviato")},
-            "multicharts": file_multicharts()}
+            "pianificatore": pianificatore_acceso(), "multicharts": file_multicharts()}
 
 
 def log(id_: str) -> dict:
@@ -191,7 +245,21 @@ def nome_ammesso(nome: str) -> bool:
 
 
 def da_fare(adesso: datetime, fatti: dict[str, str]) -> list[str]:
-    """I lavori pianificati il cui orario di oggi e' passato e che oggi non sono ancora partiti."""
+    """I lavori automatici il cui orario di oggi e' passato e che oggi non sono ancora partiti.
+    Un orario scelto oggi dopo l'ora di oggi vale da domani: accendere alle 10 una fonte delle 8
+    non la fa partire subito."""
     oggi = adesso.date().isoformat()
-    return [lav.id for lav in LAVORI if lav.orario and adesso.weekday() in lav.orario[0]
-            and (adesso.hour, adesso.minute) >= lav.orario[1:] and fatti.get(lav.id) != oggi]
+    salvati = _leggi_orari()
+    out = []
+    for lav in LAVORI:
+        o = orario(lav, salvati)
+        if not o["automatico"] or adesso.weekday() not in o["giorni"] or fatti.get(lav.id) == oggi:
+            continue
+        h, m = (int(x) for x in o["ora"].split(":"))
+        quando = adesso.replace(hour=h, minute=m, second=0, microsecond=0)
+        if adesso < quando:
+            continue
+        if o["modificato"] and datetime.fromisoformat(o["modificato"]) > quando:
+            continue
+        out.append(lav.id)
+    return out
