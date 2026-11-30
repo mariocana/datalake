@@ -53,9 +53,6 @@ def _s(*nomi: str) -> list[list[str]]:
 
 
 LAVORI: list[Lavoro] = [
-    Lavoro("daily", "Volatilità e GEX",
-           "VIX, VIX9D, VIX1D, VIX3M, VXN dal CBOE; GEX e DIX SqueezeMetrics; NDX cash da Nasdaq",
-           _s("cboe_vix.py", "squeezemetrics.py", "nasdaq_index.py"), (FERIALI, 7, 30)),
     Lavoro("earnings", "Trimestrali",
            "calendario Nasdaq, sorprese EPS, prezzi delle azioni, earnings screener",
            _s("earnings.py"), (FERIALI, 7, 45)),

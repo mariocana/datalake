@@ -48,14 +48,6 @@ sources:
     modes: [rest]
     docs: https://quickstats.nass.usda.gov/api
 
-  cboe:
-    type: volatility indices (daily) + index option chains (15-min delayed snapshot)
-    modes: [rest]
-    docs: https://www.cboe.com/us/options/market_statistics/
-  squeezemetrics:
-    type: SPX DIX / GEX daily (free CSV)
-    modes: [rest]
-    docs: https://squeezemetrics.com/monitor/dix
   sec_edgar:
     type: SEC EDGAR daily index + Form 4 filings (free; requires SEC_USER_AGENT with a contact, <= 8 req/s)
     modes: [rest-bulk]
@@ -64,10 +56,6 @@ sources:
     type: earnings calendar, EPS surprises, stock daily OHLCV (api.nasdaq.com, free, no key)
     modes: [rest]
     docs: https://api.nasdaq.com/api/calendar/earnings?date=YYYY-MM-DD
-  nasdaq:
-    type: NDX cash index daily OHLC (api.nasdaq.com, free, no key)
-    modes: [rest]
-    docs: https://api.nasdaq.com/api/quote/NDX/historical?assetclass=index
   multicharts:
     type: futures 1m bars exported by the ExportBars indicator (MultiCharts on the Windows PC)
     modes: [file]
@@ -163,18 +151,6 @@ bronze:
       date so downstream joins respect publication vintage.
       symbol = f"{commodity}_{class}_{state}" (e.g. WHEAT_WINTER_KS).
 
-  cboe_index_daily:
-    source: cboe
-    grain: 1d
-    partition: [symbol, year, month]
-    notes: VIX, VIX9D, VIX1D, VIX3M, VXN daily OHLC, stamped 16:15 ET (no look-ahead)
-
-  squeezemetrics:
-    source: squeezemetrics
-    grain: 1d
-    partition: [symbol, year, month]
-    notes: SPX close, DIX, GEX since 2011, stamped 18:00 ET
-
   nasdaq_earnings_calendar:
     source: nasdaq_earnings
     grain: per company per report date
@@ -204,12 +180,6 @@ bronze:
     grain: per 13F position (fund x quarter x CUSIP)
     partition: [year]
     notes: last 3 original 13F-HR of the funds in symbols.SUPERINVESTORS, keyed by accession; values in dollars (x1000 before 2023-01-03)
-
-  nasdaq_index_daily:
-    source: nasdaq
-    grain: 1d
-    partition: [symbol, year, month]
-    notes: NDX real level since 2015 (the NQ continuous is back-adjusted), stamped 16:15 ET, holidays dropped
 
   multicharts_ohlcv:
     source: multicharts

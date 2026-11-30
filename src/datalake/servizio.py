@@ -13,8 +13,8 @@ La raccolta (src/datalake/raccolta.py) si comanda dalla scheda Raccolta di Mario
     PUT  /api/raccolta/multicharts/file/<nome>.csv   carica un CSV del VPS in DATA_ROOT/multicharts/
     GET  /api/raccolta/multicharts/file/<nome>.csv   lo stesso CSV, per il motore del Lab (backtest-engine);
                                                      HEAD per dimensione, data ed ETag senza scaricarlo
-e un pianificatore in un thread fa partire da solo quelli con un orario. Al primo avvio, con il
-volume vuoto, "daily" parte subito. DATALAKE_SCHEDULER=0 spegne il pianificatore (in locale).
+e un pianificatore in un thread fa partire da solo quelli con un orario. DATALAKE_SCHEDULER=0 spegne
+il pianificatore (in locale). VIX, GEX e DIX non sono più qui: li scarica cboe-gex (contesto.py).
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse
 
 from datalake import raccolta
-from datalake.config import BRONZE_ROOT, DATA_ROOT
+from datalake.config import DATA_ROOT
 from datalake.dashboard.server import app
 
 @app.get("/health")
@@ -87,9 +87,6 @@ def pianificatore() -> None:
     adesso = datetime.now(raccolta.ROMA)
     # i lavori gia' passati oggi non ripartono a ogni riavvio del container...
     fatti = {lav: adesso.date().isoformat() for lav in raccolta.da_fare(adesso, {})}
-    # ...tranne la prima raccolta su un volume vuoto
-    if not (BRONZE_ROOT / "cboe_index_daily").exists():
-        raccolta.avvia("daily", origine="primo avvio", attendi=True)
     while True:
         adesso = datetime.now(raccolta.ROMA)
         for id_ in raccolta.da_fare(adesso, fatti):
