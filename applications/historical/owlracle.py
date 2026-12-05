@@ -15,10 +15,11 @@ from dotenv import load_dotenv
 
 import datalake.bronze.ingest as bronze
 from datalake.bronze.connectors.owlracle_gas import OwlracleGasConnector
+from datalake.raccolta import impostazioni
 
 load_dotenv()
 
-owl = OwlracleGasConnector(network="eth")
+owl = OwlracleGasConnector(network=impostazioni("owlracle")["rete"])
 snap = owl.snapshot()
 if snap.is_empty():
     print("[owl] empty snapshot - nothing saved")

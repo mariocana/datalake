@@ -33,13 +33,15 @@ from datalake.bronze.connectors.nasdaq_earnings import NasdaqStockDailyConnector
 from datalake.bronze.connectors.sec_form4 import (ARCHIVES, SECClient, daily_index_url, parse_daily_index,
                                                     parse_form4)
 from datalake.config import BRONZE_ROOT
+from datalake.raccolta import impostazioni
 
 NY = ZoneInfo("America/New_York")
 TABLE = "sec_form4"
 PATH = str(BRONZE_ROOT / TABLE)
-BACKFILL = 7
+CFG = impostazioni("insiders")          # dalla scheda Raccolta
+BACKFILL = CFG["recupero"]
 WORKERS = 8
-PRICE_HISTORY = 60
+PRICE_HISTORY = CFG["storia_prezzi"]
 
 
 def weekdays_back(end: date, n: int) -> list[date]:

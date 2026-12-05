@@ -17,7 +17,7 @@ import datalake.silver.ingest as silver
 from datalake.bronze.connectors.fred import FREDConnector
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from symbols import FRED_SERIES
+from datalake.raccolta import data_utc, impostazioni
 
 
 from dotenv import load_dotenv
@@ -25,7 +25,9 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
-FRED_START = datetime(2010, 1, 1, tzinfo=timezone.utc)
+CFG = impostazioni("fred")              # dalla scheda Raccolta (valori di partenza: symbols.FRED_SERIES)
+FRED_SERIES = CFG["serie"]
+FRED_START = data_utc(CFG["inizio"])
 TABLE = FREDConnector.TABLE_NAME
 
 connector = FREDConnector(release_time_et="16:30")

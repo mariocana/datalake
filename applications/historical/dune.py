@@ -17,12 +17,15 @@ from datalake.silver import merge
 from datalake.bronze.connectors.dune import DuneQueryConnector
 from dotenv import load_dotenv
 
+from datalake.raccolta import data_utc, impostazioni
+
 load_dotenv()
 
 # Replace with your own Dune query_id (saved on dune.com).
 # The query should select hourly OHLC of gas with columns
 # {time, open_gwei, high_gwei, low_gwei, close_gwei}.
-QUERY_ID = 7445139
+CFG = impostazioni("dune")              # dalla scheda Raccolta
+QUERY_ID = CFG["query_id"]
 TABLE = "dune_eth_gas"
 SYMBOL = "ETH"
 
@@ -38,7 +41,7 @@ connector = DuneQueryConnector(
     },
 )
 
-start = datetime(2020, 1, 1, tzinfo=timezone.utc)
+start = data_utc(CFG["inizio"])
 now = datetime.now(timezone.utc)
 
 if start >= now:

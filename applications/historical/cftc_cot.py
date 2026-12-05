@@ -28,16 +28,18 @@ import datalake.bronze.ingest as bronze
 from datalake.bronze.connectors.cftc_cot import CFTCCOTConnector
 from datalake.config import BRONZE_ROOT
 from symbols import COT_INSTRUMENTS
+from datalake.raccolta import data_utc, impostazioni
 
 from dotenv import load_dotenv
 
 load_dotenv()
 
 
-COT_START = datetime(1986, 1, 1, tzinfo=timezone.utc)
+CFG = impostazioni("cot")               # dalla scheda Raccolta
+COT_START = data_utc(CFG["inizio"])
 TABLE = CFTCCOTConnector.TABLE_NAME
 
-wanted = set(sys.argv[1:])
+wanted = set(sys.argv[1:]) or set(CFG["strumenti"])
 unknown = wanted - {i.symbol for i in COT_INSTRUMENTS}
 if unknown:
     sys.exit(f"unknown symbols: {', '.join(sorted(unknown))}")

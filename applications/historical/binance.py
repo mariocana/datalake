@@ -17,10 +17,11 @@ import datalake.silver.ingest as silver
 
 from datalake.bronze.connectors.binance_spot_bulk import BinanceSpotOHLCVBulkConnector
 from datalake.bronze.connectors.binance_spot_rest import BinanceSpotOHLCVRestConnector
-from symbols import TOP10
+from datalake.raccolta import data_utc, impostazioni
 
 
-BULK_START = datetime(2026, 2, 1, tzinfo=timezone.utc)
+CFG = impostazioni("binance")           # dalla scheda Raccolta (valori di partenza: symbols.TOP10)
+BULK_START = data_utc(CFG["inizio"])
 TABLE = BinanceSpotOHLCVBulkConnector.TABLE_NAME
 
 bulk = BinanceSpotOHLCVBulkConnector(timeframe="1m")
@@ -46,7 +47,7 @@ def _ingest(symbol: str) -> None:
     print(f"[{symbol}]   REST → {len(df):,} rows")
 
 
-for s in TOP10:
+for s in CFG["simboli"]:
     try:
         _ingest(s)
     except Exception as e:

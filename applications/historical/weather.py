@@ -17,13 +17,15 @@ from datalake.bronze.connectors.open_meteo import OpenMeteoConnector
 import datalake.silver.ingest as silver
 from datalake.silver.ohlcv import clean_ohlcv
 from symbols import WHEAT_STATES
+from datalake.raccolta import data_utc, impostazioni
 import time
-WEATHER_START = datetime(2010, 1, 1, tzinfo=timezone.utc)
+CFG = impostazioni("weather")           # dalla scheda Raccolta
+WEATHER_START = data_utc(CFG["inizio"])
 TABLE = OpenMeteoConnector.TABLE_NAME
 
 now = datetime.now(timezone.utc)
 
-for state, (lat, lon) in WHEAT_STATES.items():
+for state, (lat, lon) in ((s, WHEAT_STATES[s]) for s in CFG["stati"]):
     connector = OpenMeteoConnector(latitude=lat, longitude=lon)
     df = connector.fetch(symbol=state, start=WEATHER_START, end=now)
     if df.is_empty():

@@ -30,11 +30,13 @@ import datalake.gold.earnings as gold
 from datalake.bronze.connectors.nasdaq_earnings import (
     NasdaqEarningsCalendarConnector, NasdaqEarningsSurpriseConnector, NasdaqStockDailyConnector)
 from datalake.config import BRONZE_ROOT
+from datalake.raccolta import impostazioni
 
 NY = ZoneInfo("America/New_York")
 CAL_BACK, CAL_AHEAD = 10, 10      # calendar days fetched around today
-PRICE_HISTORY = 160               # calendar days of prices for a new symbol (13-week return)
-SURPRISE_EVERY = timedelta(days=7)
+CFG = impostazioni("earnings")          # dalla scheda Raccolta
+PRICE_HISTORY = CFG["storia_prezzi"]    # calendar days of prices for a new symbol (13-week return)
+SURPRISE_EVERY = timedelta(days=CFG["sorprese_ogni"])
 WORKERS = 4
 
 CAL, SUR, PX = (NasdaqEarningsCalendarConnector.TABLE_NAME, NasdaqEarningsSurpriseConnector.TABLE_NAME,

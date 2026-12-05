@@ -26,6 +26,7 @@ from deltalake import DeltaTable, write_deltalake
 import datalake.bronze.ingest as bronze
 from datalake.bronze.connectors import hyperliquid as hl
 from datalake.config import BRONZE_ROOT, REFERENCE_ROOT
+from datalake.raccolta import impostazioni
 
 STEP = {"1h": timedelta(hours=1), "1d": timedelta(days=1)}
 EPOCH = datetime(2020, 1, 1, tzinfo=timezone.utc)
@@ -64,12 +65,13 @@ def write_listings(uni):
 
 
 def main():
+    cfg = impostazioni("hyperliquid")    # dalla scheda Raccolta; gli argomenti, se dati, vincono
     ap = argparse.ArgumentParser()
-    ap.add_argument("--intervals", default="1d,1h")
-    ap.add_argument("--no-funding", action="store_true")
-    ap.add_argument("--dex", help="only this dex (main, xyz, ...)")
-    ap.add_argument("--symbols", help="comma-separated, e.g. BTC,ETH,xyz:TSLA")
-    ap.add_argument("--limit", type=int, help="first N symbols only (a trial run)")
+    ap.add_argument("--intervals", default=",".join(cfg["intervalli"]))
+    ap.add_argument("--no-funding", action="store_true", default=not cfg["funding"])
+    ap.add_argument("--dex", default=cfg["dex"] or None, help="only this dex (main, xyz, ...)")
+    ap.add_argument("--symbols", default=",".join(cfg["simboli"]) or None, help="comma-separated, e.g. BTC,ETH,xyz:TSLA")
+    ap.add_argument("--limit", type=int, default=cfg["limite"] or None, help="first N symbols only (a trial run)")
     a = ap.parse_args()
 
     now = datetime.now(timezone.utc)

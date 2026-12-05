@@ -7,9 +7,10 @@ Su Railway non ha un dominio pubblico: lo raggiunge solo mario-desk, sulla rete 
 "::" (IPv6 e IPv4 insieme) e non ha una password sua.
 
 La raccolta (src/datalake/raccolta.py) si comanda dalla scheda Raccolta di Mario Desk:
-    GET  /api/raccolta                  lavori, orari, ultimo esito, chiavi mancanti, file MultiCharts
+    GET  /api/raccolta                  fonti per gruppo, orari, impostazioni, chiavi, ultimo esito, file MultiCharts
     POST /api/raccolta/<id>?modo=...    fa partire un lavoro (uno alla volta)
     PUT  /api/raccolta/<id>/orario      {automatico, giorni, ora}: se e quando parte da solo
+    PUT  /api/raccolta/<id>/impostazioni {valori: {campo: valore}}: strumenti, date... della fonte
     GET  /api/raccolta/<id>/log         il log, anche mentre gira
     PUT  /api/raccolta/multicharts/file/<nome>.csv   carica un CSV del VPS in DATA_ROOT/multicharts/
     GET  /api/raccolta/multicharts/file/<nome>.csv   lo stesso CSV, per il motore del Lab (backtest-engine);
@@ -61,6 +62,20 @@ class Orario(BaseModel):
 def raccolta_orario(id_: str, o: Orario):
     try:
         return raccolta.imposta_orario(id_, o.automatico, o.giorni, o.ora)
+    except KeyError:
+        raise HTTPException(404, "lavoro sconosciuto")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class Impostazioni(BaseModel):
+    valori: dict
+
+
+@app.put("/api/raccolta/{id_}/impostazioni")
+def raccolta_impostazioni(id_: str, i: Impostazioni):
+    try:
+        return raccolta.imposta_impostazioni(id_, i.valori)
     except KeyError:
         raise HTTPException(404, "lavoro sconosciuto")
     except ValueError as e:

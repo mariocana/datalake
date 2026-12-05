@@ -34,7 +34,9 @@ from datalake.bronze.connectors.cdl_rest import CDLConnector
 from datalake.bronze.connectors.nass_quickstats_rest import NASSQuickStatsConnector
 from datalake.bronze.connectors.sentinel2_ndvi_rest import Sentinel2NDVIConnector
 from datalake.config import BRONZE_ROOT
-from symbols import NDVI_AOIS, NDVI_SEASONS
+from symbols import NDVI_AOIS
+
+from datalake.raccolta import impostazioni
 
 load_dotenv()
 
@@ -107,11 +109,11 @@ def rebuild_silver() -> None:
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Sentinel-2 crop NDVI backfill")
-    p.add_argument("seasons", nargs="*", type=int, help="harvest years (default: symbols.NDVI_SEASONS)")
+    p.add_argument("seasons", nargs="*", type=int, help="harvest years (default: the Raccolta tab, from symbols.NDVI_SEASONS)")
     p.add_argument("--drop-cdl", action="store_true",
                    help="delete national CDL rasters once the AOI windows are cached")
     args = p.parse_args()
-    seasons = sorted(args.seasons or NDVI_SEASONS)
+    seasons = sorted(args.seasons or [int(s) for s in impostazioni("wheat_ndvi")["stagioni"]])
     backfill_ndvi(seasons, args.drop_cdl)
     backfill_nass(seasons)
     rebuild_silver()

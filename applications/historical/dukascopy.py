@@ -16,14 +16,16 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 import datalake.bronze.ingest as bronze
 from datalake.bronze.connectors.dukascopy import DukascopyOHLCVConnector
 from symbols import MACRO_INSTRUMENTS
+from datalake.raccolta import data_utc, impostazioni
 
-DUKA_START = datetime(2026, 1, 1, tzinfo=timezone.utc)
+CFG = impostazioni("dukascopy")         # dalla scheda Raccolta
+DUKA_START = data_utc(CFG["inizio"])
 TABLE = DukascopyOHLCVConnector.TABLE_NAME
 
 now = datetime.now(timezone.utc)
 end = (now - timedelta(days=1)).replace(hour=23, minute=59, second=0, microsecond=0)
 
-for inst in MACRO_INSTRUMENTS:
+for inst in [m for m in MACRO_INSTRUMENTS if m.symbol in CFG["strumenti"]]:
     if not inst.duka:
         print(f"[{inst.symbol}] no Dukascopy code - skip")
         continue

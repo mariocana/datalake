@@ -15,14 +15,16 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 import datalake.bronze.ingest as bronze
 from datalake.bronze.connectors.capital_rest import CapitalComOHLCVRestConnector
 from symbols import MACRO_INSTRUMENTS
+from datalake.raccolta import data_utc, impostazioni
 
-CAPITAL_START = datetime(2026, 5, 3, tzinfo=timezone.utc)
+CFG = impostazioni("capital")           # dalla scheda Raccolta
+CAPITAL_START = data_utc(CFG["inizio"])
 TABLE = CapitalComOHLCVRestConnector.TABLE_NAME
 
 connector = CapitalComOHLCVRestConnector(timeframe="1m")
 now = datetime.now(timezone.utc)
 
-for inst in MACRO_INSTRUMENTS:
+for inst in [m for m in MACRO_INSTRUMENTS if m.symbol in CFG["strumenti"]]:
     last = bronze.last_bronze_ts(TABLE, inst.symbol)
     start = last + timedelta(minutes=1) if last else CAPITAL_START
     if start >= now:

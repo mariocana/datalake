@@ -113,6 +113,11 @@ only mario-desk reaches it, on Railway's private network. Variables: a volume mo
 (`DATALAKE_DATA_ROOT=/data` is set in the image), `PORT=8080`, `SEC_USER_AGENT` (insiders, 13F) and `ANTHROPIC_API_KEY` for the COT
 desk's AI notes.
 
+Each source has its group and its settings (`Lavoro.campi` in `raccolta.py`: instruments, series, start
+dates...), defaults from `applications/symbols.py`. The tab changes them (`PUT /api/raccolta/<id>/impostazioni`);
+the changed ones are kept in `DATA_ROOT/raccolta/impostazioni.json` and every script reads them at start with
+`impostazioni("<id>")`, so a change applies from the next run.
+
 Since 05/12/2026 the tab also has a button for every other historical source (crypto, macro, wheat),
 manual by default. Their keys, only for the ones you run: `FRED_API_KEY`; `CAPITAL_API_KEY`,
 `CAPITAL_LOGIN`, `CAPITAL_PASSWORD`; `DUNE_API_KEY`; `OWL_API_KEY`; `NASS_API_KEY` (NASS and satellite

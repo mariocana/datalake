@@ -29,9 +29,11 @@ from datalake.bronze.connectors.binance_um import (
 )
 from datalake.silver.funding import save_funding
 from datalake.storage import first_timestamp
-from symbols import UM_PERPS
+from datalake.raccolta import data_utc, impostazioni
 
-FIRST_MONTH = datetime(2019, 9, 1, tzinfo=timezone.utc)  # BTCUSDT perpetual listed 2019-09
+CFG = impostazioni("binance_um")        # dalla scheda Raccolta (valori di partenza: symbols.UM_PERPS)
+UM_PERPS = CFG["perpetual"]
+FIRST_MONTH = data_utc(CFG["inizio"])  # BTCUSDT perpetual listed 2019-09
 OHLCV = BinanceUMOHLCVBulkConnector.TABLE_NAME
 FUNDING = BinanceUMFundingRateConnector.TABLE_NAME
 

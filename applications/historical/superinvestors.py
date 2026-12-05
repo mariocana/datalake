@@ -28,9 +28,12 @@ from datalake.bronze.connectors.sec_form4 import SECClient
 from datalake.config import BRONZE_ROOT
 from datalake.reference import cusip
 from symbols import SUPERINVESTORS
+from datalake.raccolta import impostazioni
 
 PATH = str(BRONZE_ROOT / "sec_13f_holdings")
-N_FILINGS = 3
+CFG = impostazioni("13f")               # dalla scheda Raccolta
+N_FILINGS = CFG["depositi"]
+SUPERINVESTORS = [(n, c) for n, c in SUPERINVESTORS if n in CFG["fondi"]]
 
 
 def stored_accessions() -> set[str]:
