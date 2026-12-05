@@ -9,7 +9,8 @@ Orari (Europe/Rome) per il pianificatore di servizio.py. Quelli di LAVORI sono i
 (None = solo dal bottone); dalla scheda Raccolta si sceglie per ogni fonte se gira da sola, in che giorni
 e a che ora, e la scelta sta in DATA_ROOT/raccolta/orari.json. Il pianificatore gira solo se
 DATALAKE_SCHEDULER non e' "0": in locale e' spento (il Mac non e' sempre acceso), e tutto parte a mano.
-Le chiavi (SEC_USER_AGENT...) si mettono nelle Variables del servizio su Railway:
+Le chiavi (SEC_USER_AGENT...) arrivano dall'ambiente del servizio: nel compose locale
+(mario-desk/locale) dal suo .env, elencate in docker-compose.yml.
 la pagina dice quali mancano, non le mostra e non le salva.
 
 Ogni fonte ha il suo gruppo e le sue impostazioni (Lavoro.campi: strumenti, date di partenza...),
@@ -165,7 +166,7 @@ LAVORI: list[Lavoro] = [
            )),
     Lavoro("hyperliquid_market", "Hyperliquid mercato",
            "i campioni orari di open interest, prezzi e funding registrati dal bridge Hyperliquid",
-           _s("hyperliquid_market.py"), "Crypto", chiavi=("DESK_URL", "DESK_PASSWORD")),
+           _s("hyperliquid_market.py"), "Crypto", chiavi=("HL_DESK_URL", "HL_DESK_PASSWORD")),
     Lavoro("dune", "Dune (gas ETH)",
            "una query salvata su dune.com: gas di Ethereum, OHLC orario",
            _s("dune.py"), "Crypto", chiavi=("DUNE_API_KEY",), campi=(
@@ -458,7 +459,7 @@ def avvia(id_: str, modo: str = "", origine: str = "pagina", attendi: bool = Fal
     if modo and modo not in lav.modi:
         return "modo non ammesso"
     if mancanti(lav):
-        return "mancano le variabili " + ", ".join(mancanti(lav)) + " (Railway → datalake → Variables)"
+        return "mancano le variabili " + ", ".join(mancanti(lav)) + " (mario-desk/locale/.env, poi docker compose up -d datalake)"
     with _lock:
         if _in_corso:
             return f"sta già girando «{PER_ID[_in_corso['id']].nome}»"

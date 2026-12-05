@@ -5,8 +5,8 @@ grows every hour), then merges them into bronze/hyperliquid_market. Safe to run
 as often as you like.
 
 Needs in datalake/.env:
-    DESK_URL       the deployed desk, e.g. https://agentic-quant-lab-production.up.railway.app
-    DESK_PASSWORD  the desk's dashboard password
+    HL_DESK_URL       the deployed Hyperliquid desk, e.g. https://agentic-quant-lab-production.up.railway.app
+    HL_DESK_PASSWORD  that desk's dashboard password (not Mario Desk's DESK_PASSWORD)
 
 Run:
     poetry run python applications/historical/hyperliquid_market.py
@@ -21,9 +21,9 @@ from datalake.config import BRONZE_ROOT
 
 load_dotenv()
 
-url, password = os.getenv("DESK_URL", "").strip(), os.getenv("DESK_PASSWORD", "").strip()
+url, password = os.getenv("HL_DESK_URL", "").strip(), os.getenv("HL_DESK_PASSWORD", "").strip()
 if not url or not password:
-    sys.exit("DESK_URL and DESK_PASSWORD must be set in datalake/.env")
+    sys.exit("HL_DESK_URL and HL_DESK_PASSWORD must be set")
 
 raw_dir = BRONZE_ROOT / hm.RAW_DIR_NAME
 changed = hm.pull(hm.DeskMarketSource(url, password), raw_dir)
