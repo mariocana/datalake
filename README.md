@@ -113,6 +113,14 @@ only mario-desk reaches it, on Railway's private network. Variables: a volume mo
 (`DATALAKE_DATA_ROOT=/data` is set in the image), `PORT=8080`, `SEC_USER_AGENT` (insiders, 13F) and `ANTHROPIC_API_KEY` for the COT
 desk's AI notes.
 
+Since 05/12/2026 the tab also has a button for every other historical source (crypto, macro, wheat),
+manual by default. Their keys, only for the ones you run: `FRED_API_KEY`; `CAPITAL_API_KEY`,
+`CAPITAL_LOGIN`, `CAPITAL_PASSWORD`; `DUNE_API_KEY`; `OWL_API_KEY`; `NASS_API_KEY` (NASS and satellite
+wheat); `DESK_URL`, `DESK_PASSWORD` (the Hyperliquid bridge, for "Hyperliquid mercato"). The tab says which
+are missing. Dukascopy, Binance, Hyperliquid and the wheat weather need none. The image installs the `geo`
+group for the satellite job. The Binance WebSocket and the `applications/live/` scripts run forever,
+so they have no button.
+
 ### Scheduled jobs (macOS)
 
 `applications/raccolta.sh` is the entry point for launchd:

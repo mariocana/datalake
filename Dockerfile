@@ -6,9 +6,9 @@ ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 POETRY_VIRTUALENVS_CREATE=false POETRY
 RUN pip install "poetry==2.5.2"
 WORKDIR /app
 COPY pyproject.toml poetry.lock README.md ./
-RUN poetry install --only main,dashboard,desk --no-root
+RUN poetry install --only main,dashboard,desk,geo --no-root
 COPY src ./src
 COPY applications ./applications
 COPY workflow.yaml ./
-RUN poetry install --only main,dashboard,desk
+RUN poetry install --only main,dashboard,desk,geo
 CMD ["python", "-m", "datalake.servizio"]
