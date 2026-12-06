@@ -84,6 +84,9 @@ MC_FILES = [
     MCFile("ES", "ES_recent", "America/Chicago", recent=True),
     MCFile("NQ", "NQ_1min", "America/Chicago"),
     MCFile("NQ", "NQ_recent", "America/Chicago", recent=True),
+    # GC for gar: the chart in Chicago time like ES/NQ (the engine reads Chicago; the MC reports are New York)
+    MCFile("GC", "GC_1min", "America/Chicago"),
+    MCFile("GC", "GC_recent", "America/Chicago", recent=True),
 ]
 
 

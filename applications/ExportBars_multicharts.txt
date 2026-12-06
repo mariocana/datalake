@@ -1,10 +1,7 @@
 // ExportBars: esporta le barre del grafico in CSV per datalake.
-// MultiCharts gira su un PC Windows separato. Due modi per far arrivare il file al Mac:
-//  A) (consigliato) cartella condivisa dal Mac via SMB: sul Mac
-//     Impostazioni di Sistema > Generali > Condivisione > Condivisione file, aggiungi la
-//     cartella datalake/data/multicharts. Su Windows apri \\<IP del Mac>\multicharts
-//     una volta con le credenziali del Mac. Il FilePath sotto punta lì: il file è sempre aggiornato.
-//  B) cartella locale (es. C:\Dati) e copia a mano sul Mac in datalake/data/multicharts.
+// MultiCharts gira sul VPS Windows. Il file va in C:\Dati: da lì la sentinella lo carica sul bridge su
+// Railway e il datalake del Mac lo scarica da solo (05/12/2026, applications/MULTICHARTS_EXPORT.md).
+// Il nome deve essere esatto: <SIMBOLO>_1min.csv (storico) o <SIMBOLO>_recent.csv (recente).
 // Due usi, stesso indicatore (cambia solo FilePath e la storia caricata nel grafico).
 // Sessione sempre 17:00-16:00 CT senza pause, Time Zone Exchange. Passo passo: applications/MULTICHARTS_EXPORT.md
 //  1) STORICO (una volta, e dopo ogni rollover trimestrale): @ES 1 minuto, storia dal 2016,
@@ -14,7 +11,7 @@
 //     Data Range "5 days back", FilePath ...\ES_recent.csv e ...\NQ_recent.csv.
 //     Si scrive in pochi secondi all'apertura del workspace; resta attivo finché il grafico
 //     è aperto (ad ogni barra chiusa aggiunge una riga). Il Mac lo riscrive per intero ogni volta.
-Inputs: FilePath("\\192.168.1.X\multicharts\ES_1min.csv"); // IP del Mac al posto di X, oppure "C:\Dati\ES_1min.csv"
+Inputs: FilePath("C:\Dati\ES_1min.csv"); // NQ_1min.csv, GC_1min.csv; il recente: ES_recent.csv...
 Vars: riga("");
 
 once begin

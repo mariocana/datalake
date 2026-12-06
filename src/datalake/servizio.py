@@ -15,7 +15,9 @@ La raccolta (src/datalake/raccolta.py) si comanda dalla scheda Raccolta di Mario
     PUT  /api/raccolta/multicharts/file/<nome>.csv   carica un CSV del VPS in DATA_ROOT/multicharts/
     GET  /api/raccolta/multicharts/file/<nome>.csv   lo stesso CSV, per il motore del Lab (backtest-engine);
                                                      HEAD per dimensione, data ed ETag senza scaricarlo
-e un pianificatore in un thread fa partire da solo quelli automatici, al loro orario. DATALAKE_SCHEDULER=0
+Con BRIDGE_URL e BRIDGE_TOKEN un altro thread prende i CSV di MultiCharts dal bridge su Railway (datalake/bridge.py)
+e fa partire il lavoro "multicharts" quando arrivano.
+E un pianificatore in un thread fa partire da solo quelli automatici, al loro orario. DATALAKE_SCHEDULER=0
 spegne il pianificatore: in locale e' sempre spento (il Mac non e' sempre acceso), e tutto parte dal bottone. VIX, GEX e DIX non sono più qui: li scarica cboe-gex (contesto.py).
 """
 from __future__ import annotations
@@ -30,7 +32,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from datalake import raccolta
+from datalake import bridge, raccolta
 from datalake.config import DATA_ROOT
 from datalake.dashboard.server import app
 
@@ -136,6 +138,9 @@ def main() -> None:
     DATA_ROOT.mkdir(parents=True, exist_ok=True)
     if os.getenv("DATALAKE_SCHEDULER", "1") != "0":
         threading.Thread(target=pianificatore, daemon=True).start()
+    if bridge.configurato():                 # le barre di MultiCharts dal bridge su Railway (datalake/bridge.py)
+        threading.Thread(target=bridge.ciclo, name="bridge", daemon=True).start()
+        print(f"bridge: {os.environ['BRIDGE_URL']}, ogni {os.getenv('BRIDGE_OGNI_S', '600')} s", flush=True)
     print(f"datalake su [{host}]:{porta}, dati in {DATA_ROOT}", flush=True)
     if host != "::":
         uvicorn.run(app, host=host, port=porta, log_level="warning")

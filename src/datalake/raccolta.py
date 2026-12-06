@@ -412,7 +412,12 @@ def elenco() -> dict:
             "ultimo": s or None,
         })
     return {"gruppi": GRUPPI, "lavori": lavori, "in_corso": corrente and {k: corrente[k] for k in ("id", "avviato")},
-            "pianificatore": pianificatore_acceso(), "multicharts": file_multicharts()}
+            "pianificatore": pianificatore_acceso(), "multicharts": file_multicharts(), "bridge": _bridge()}
+
+
+def _bridge() -> dict:
+    from datalake import bridge
+    return bridge.stato()
 
 
 def log(id_: str) -> dict:
@@ -447,8 +452,15 @@ def _esegui(lav: Lavoro, modo: str, origine: str) -> None:
                      "secondi": round(time.time() - inizio), "esito": esito, "origine": origine,
                      "modo": modo, "log": list(righe)[-RIGHE_LOG:]}
     _scrivi(stato)
+    if lav.id == "multicharts" and modo == "--replace" and esito == "ok":
+        from datalake import bridge
+        bridge.sostituiti()                    # gli storici arrivati dal bridge ora sono anche in bronze/silver/gold
     with _lock:
         _in_corso.clear()
+
+
+def esito(id_: str) -> str | None:
+    return _leggi().get(id_, {}).get("esito")
 
 
 def avvia(id_: str, modo: str = "", origine: str = "pagina", attendi: bool = False) -> str | None:
