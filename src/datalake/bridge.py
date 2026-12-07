@@ -14,6 +14,7 @@ Variabili: BRIDGE_URL, BRIDGE_TOKEN (il token del Mac). Senza, il thread non par
 """
 from __future__ import annotations
 
+import fcntl
 import gzip
 import hashlib
 import json
@@ -22,6 +23,8 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import zlib
+from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from datalake.config import DATA_ROOT
@@ -31,12 +34,29 @@ PEZZO = 1 << 20
 _lock = threading.Lock()
 
 
+@contextmanager
+def _uno_alla_volta():
+    """Un giro alla volta, anche fra processi (il thread del servizio e un giro lanciato a mano): i due scaricherebbero
+    nello stesso file temporaneo."""
+    with _lock:
+        STATO.parent.mkdir(parents=True, exist_ok=True)
+        with open(STATO.with_suffix(".lock"), "w") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            yield
+
+
 class ErroreBridge(Exception):
     pass
 
 
 def configurato() -> bool:
     return bool(os.getenv("BRIDGE_URL") and os.getenv("BRIDGE_TOKEN"))
+
+
+def url_bridge(u: str) -> str:
+    """L'indirizzo del bridge; senza schema (`xxx.up.railway.app`, come lo copia Railway) vale https."""
+    u = u.strip().rstrip("/")
+    return u if "://" in u or not u else "https://" + u
 
 
 def _leggi() -> dict:
@@ -60,7 +80,7 @@ def stato() -> dict:
 
 
 def _apri(percorso: str, timeout: float = 60):
-    url = os.environ["BRIDGE_URL"].rstrip("/") + percorso
+    url = url_bridge(os.environ["BRIDGE_URL"]) + percorso
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {os.environ['BRIDGE_TOKEN']}"})
     try:
         return urllib.request.urlopen(req, timeout=timeout)
@@ -74,10 +94,14 @@ def _scarica(nome: str, sha_atteso: str, dove) -> "os.PathLike":
     """Il CSV dal bridge, decompresso in un file a parte nella stessa cartella; lo sha deve tornare."""
     tmp = dove / f".{nome}.dal_bridge"
     h = hashlib.sha256()
-    with _apri(f"/barre/{nome}", timeout=1800) as r, gzip.GzipFile(fileobj=r) as gz, open(tmp, "wb") as out:
-        while pezzo := gz.read(PEZZO):
-            h.update(pezzo)
-            out.write(pezzo)
+    try:                                                  # timeout per lettura: un bridge muto non blocca il thread
+        with _apri(f"/barre/{nome}", timeout=120) as r, gzip.GzipFile(fileobj=r) as gz, open(tmp, "wb") as out:
+            while pezzo := gz.read(PEZZO):
+                h.update(pezzo)
+                out.write(pezzo)
+    except (OSError, EOFError, zlib.error) as e:      # interrotto a metà: niente file mezzo scritto
+        tmp.unlink(missing_ok=True)
+        raise ErroreBridge(f"{nome}: scaricamento interrotto ({type(e).__name__}: {e}), riprovo al prossimo giro") from None
     if h.hexdigest() != sha_atteso:
         tmp.unlink(missing_ok=True)
         raise ErroreBridge(f"{nome}: lo sha non torna ({h.hexdigest()[:12]} contro {sha_atteso[:12]}): non lo uso")
@@ -98,7 +122,7 @@ def _solo_cresciuto(vecchio, nuovo) -> bool:
 def giro() -> dict:
     """Un giro: scarica i CSV cambiati e, se serve, fa partire il lavoro "multicharts"."""
     from datalake import raccolta
-    with _lock:
+    with _uno_alla_volta():
         s = _leggi()
         s.setdefault("file", {})
         s.setdefault("da_sostituire", [])
@@ -146,7 +170,7 @@ def giro() -> dict:
 
 def sostituiti() -> None:
     """Dopo un «sostituisci» andato bene: gli storici nuovi sono in bronze/silver/gold."""
-    with _lock:
+    with _uno_alla_volta():
         s = _leggi()
         if s.get("da_sostituire"):
             s["da_sostituire"] = []

@@ -87,6 +87,9 @@ MC_FILES = [
     # GC for gar: the chart in Chicago time like ES/NQ (the engine reads Chicago; the MC reports are New York)
     MCFile("GC", "GC_1min", "America/Chicago"),
     MCFile("GC", "GC_recent", "America/Chicago", recent=True),
+    # CL (NYMEX): same as GC, Chicago time (Time Zone Local; MC session template "COMEX Global 18-17 no break")
+    MCFile("CL", "CL_1min", "America/Chicago"),
+    MCFile("CL", "CL_recent", "America/Chicago", recent=True),
 ]
 
 

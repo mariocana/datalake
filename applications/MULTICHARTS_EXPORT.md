@@ -1,6 +1,6 @@
 # Export da MultiCharts (TradeStation) per datalake
 
-Vale per i continui @ES / @NQ / @GC (`ES_1min.csv`, `NQ_1min.csv`, `GC_1min.csv`) e per i singoli
+Vale per i continui @ES / @NQ / @GC / @CL (`ES_1min.csv`, `NQ_1min.csv`, `GC_1min.csv`, `CL_1min.csv`) e per i singoli
 contratti (`ESZ25_1min.csv`, `NQH26_1min.csv`). L'indicatore è
 `applications/ExportBars_multicharts.txt`.
 
@@ -23,8 +23,8 @@ esatto (`NQ_1min.csv`, `NQ_recent.csv`, `GC_1min.csv`...): gli altri nomi il bri
 
 | Uso | Quando | Grafico | File | Sul Mac |
 |-----|--------|---------|------|---------|
-| **STORICO** | una volta, e dopo ogni rollover (ES/NQ trimestrale, GC ~ogni 2 mesi) | @ES / @NQ / @GC 1 minuto, storia dal 2016 | `ES_1min.csv`, `NQ_1min.csv`, `GC_1min.csv` | «sostituisci» in Raccolta (`multicharts.py --replace`, poi `ohlcv_gold.py`) |
-| **RECENTE** | sempre aperto (workspace "Export") | @ES / @NQ / @GC 1 minuto, Format Instrument → Data Range "From date" 2 giorni prima della fine dello storico | `ES_recent.csv`, `NQ_recent.csv`, `GC_recent.csv` | da solo, all'arrivo dal bridge (`multicharts.py`: riscrive per intero gli ultimi giorni) |
+| **STORICO** | una volta, e dopo ogni rollover (ES/NQ trimestrale, GC ~ogni 2 mesi, CL ogni mese) | @ES / @NQ / @GC / @CL 1 minuto, storia dal 2016 | `ES_1min.csv`, `NQ_1min.csv`, `GC_1min.csv`, `CL_1min.csv` | «sostituisci» in Raccolta (`multicharts.py --replace`, poi `ohlcv_gold.py`) |
+| **RECENTE** | sempre aperto (workspace "Export") | @ES / @NQ / @GC / @CL 1 minuto, Format Instrument → Data Range "From date" 2 giorni prima della fine dello storico | `ES_recent.csv`, `NQ_recent.csv`, `GC_recent.csv`, `CL_recent.csv` | da solo, all'arrivo dal bridge (`multicharts.py`: riscrive per intero gli ultimi giorni) |
 
 Per lo storico usa `--replace`, non `--full`: dopo un rollover TradeStation
 ricalcola l'aggiustamento all'indietro di tutta la serie, e con `--full` le
@@ -54,13 +54,15 @@ sola assenza attesa.
      Chicago (`chart_tz` in `applications/symbols.py`). Per ES/NQ (CME) **Exchange** è Chicago; per
      **GC** (COMEX) Exchange è New York: usa **Local** (il VPS è a Chicago), come vuole la replica di
      `gar` nel Lab (i report di MultiCharts di gar sono in ora di New York, il motore la sposta di un'ora).
+     **CL** (NYMEX) come GC: Exchange è New York, quindi **Local**. Per GC e CL va bene il template di sessione
+     "COMEX Global 18-17 no break" (18:00–17:00 New York = 17:00–16:00 Chicago, gli stessi orari del NYMEX).
    - **Range**: "From date". Per lo storico di @ES tutta la storia (dal 2016),
      per il recente 2 giorni prima della fine dello storico (non "5 days back": se il Mac resta spento una
      settimana il recente deve coprire ancora tutto quello che manca; si accorcia a ogni nuovo storico); per un
      contratto almeno dalle 3 settimane prima del suo roll fino a qualche giorno dopo.
 3. **Insert → Study → ExportBars**. In **Format Study → Inputs** imposta
-   `FilePath` a `C:\Dati\<nome>_1min.csv`, con `<nome>` = `ES`, `NQ`, `GC` o il codice del
-   contratto (`ESZ25`); per il recente `C:\Dati\ES_recent.csv`, `NQ_recent.csv`, `GC_recent.csv`.
+   `FilePath` a `C:\Dati\<nome>_1min.csv`, con `<nome>` = `ES`, `NQ`, `GC`, `CL` o il codice del
+   contratto (`ESZ25`); per il recente `C:\Dati\ES_recent.csv`, `NQ_recent.csv`, `GC_recent.csv`, `CL_recent.csv`.
 4. Aspetta che tutta la storia sia caricata: l'indicatore scrive ogni barra
    chiusa. Per un contratto scaduto il file è completo a fine caricamento:
    togli l'indicatore o chiudi il grafico (ExportBars cancella il file quando

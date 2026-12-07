@@ -73,3 +73,20 @@ def test_lo_storico(finto):
 def test_senza_bridge(monkeypatch):
     monkeypatch.delenv("BRIDGE_URL", raising=False)
     assert not bridge.configurato() and not bridge.stato()["configurato"]
+
+
+def test_lo_scaricamento_interrotto(finto, monkeypatch):
+    metti, lavori = finto
+    metti("NQ_1min.csv", b"date,time\n20200102,1701\n")
+    vero = bridge._apri
+
+    def interrotto(percorso, timeout=60):
+        if percorso == "/barre":
+            return vero(percorso, timeout)
+        return io.BytesIO(gzip.compress(b"date,time\n" * 1000)[:50])  # il gzip si ferma a metà
+    monkeypatch.setattr(bridge, "_apri", interrotto)
+    r = bridge.giro()
+    assert "interrotto" in r["errore"] and lavori == []
+    assert not list(raccolta.MC_DIR.iterdir())                       # né il file né il temporaneo
+    monkeypatch.setattr(bridge, "_apri", vero)
+    assert bridge.giro()["arrivati"] == ["NQ_1min.csv"]              # al giro dopo arriva

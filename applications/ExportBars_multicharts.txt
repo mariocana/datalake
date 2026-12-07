@@ -3,15 +3,16 @@
 // Railway e il datalake del Mac lo scarica da solo (05/12/2026, applications/MULTICHARTS_EXPORT.md).
 // Il nome deve essere esatto: <SIMBOLO>_1min.csv (storico) o <SIMBOLO>_recent.csv (recente).
 // Due usi, stesso indicatore (cambia solo FilePath e la storia caricata nel grafico).
-// Sessione sempre 17:00-16:00 CT senza pause, Time Zone Exchange. Passo passo: applications/MULTICHARTS_EXPORT.md
-//  1) STORICO (una volta, e dopo ogni rollover trimestrale): @ES 1 minuto, storia dal 2016,
-//     FilePath ...\ES_1min.csv (NQ: ...\NQ_1min.csv). Poi sul Mac: multicharts.py --replace,
-//     poi ohlcv_gold.py (con --full le righe del vecchio export resterebbero sul vecchio aggiustamento).
-//  2) RECENTE (ogni giorno, workspace "Export"): @ES e @NQ 1 minuto, Format Instrument >
-//     Data Range "5 days back", FilePath ...\ES_recent.csv e ...\NQ_recent.csv.
-//     Si scrive in pochi secondi all'apertura del workspace; resta attivo finché il grafico
-//     è aperto (ad ogni barra chiusa aggiunge una riga). Il Mac lo riscrive per intero ogni volta.
-Inputs: FilePath("C:\Dati\ES_1min.csv"); // NQ_1min.csv, GC_1min.csv; il recente: ES_recent.csv...
+// Sessione sempre 17:00-16:00 CT senza pause, ora di Chicago: Time Zone Exchange per ES/NQ, Local per GC e CL
+// (per COMEX e NYMEX Exchange e' New York; il VPS e' a Chicago). Passo passo: applications/MULTICHARTS_EXPORT.md
+//  1) STORICO (una volta, e dopo ogni rollover): @ES/@NQ/@GC/@CL 1 minuto, storia dal 2016,
+//     FilePath C:\Dati\ES_1min.csv (NQ_1min.csv, GC_1min.csv, CL_1min.csv). A file completo chiudi il grafico.
+//     Sul Mac, dopo un rollover: «sostituisci» nella scheda Raccolta.
+//  2) RECENTE (workspace "Export" sempre aperto): @ES/@NQ/@GC/@CL 1 minuto, Format Instrument >
+//     Data Range "From date" 2 giorni prima della fine dello storico, FilePath C:\Dati\ES_recent.csv
+//     (NQ_recent.csv, GC_recent.csv, CL_recent.csv). Si riscrive all'apertura del workspace; poi a ogni barra chiusa
+//     aggiunge una riga.
+Inputs: FilePath("C:\Dati\ES_1min.csv"); // NQ_1min.csv, GC_1min.csv, CL_1min.csv; il recente: ES_recent.csv...
 Vars: riga("");
 
 once begin
