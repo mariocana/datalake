@@ -484,8 +484,13 @@ def avvia(id_: str, modo: str = "", origine: str = "pagina", attendi: bool = Fal
     return None
 
 
+# Serie in più per il motore del Lab (datalake/ofb_flip.py): si servono dalla stessa cartella, ma non sono export di
+# MultiCharts, quindi non stanno in MC_FILES e il lavoro "multicharts" non le tocca.
+SERIE_EXTRA = {"NQ_flip.csv"}
+
+
 def nome_ammesso(nome: str) -> bool:
-    return nome in {f["nome"] for f in file_multicharts()}
+    return nome in SERIE_EXTRA or nome in {f["nome"] for f in file_multicharts()}
 
 
 def da_fare(adesso: datetime, fatti: dict[str, str]) -> list[str]:
