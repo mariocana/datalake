@@ -150,8 +150,8 @@ LAVORI: list[Lavoro] = [
                Campo("inizio", "Dal", "data", "2026-02-01", "gli zip mensili da qui (ogni giro li rilegge)"),
            )),
     Lavoro("binance_um", "Binance perpetual",
-           "perpetual USDⓈ-M: candele a 1 minuto e funding",
-           _s("binance_um.py"), "Crypto", campi=(
+           "perpetual USDⓈ-M: candele a 1 minuto e funding, poi <SIMBOLO>_1min.csv per il motore del Lab",
+           _s("binance_um.py", "perp_csv.py"), "Crypto", campi=(
                Campo("perpetual", "Perpetual", "lista", list(S.UM_PERPS), "es. BTCUSDT, ETHUSDT"),
                _inizio("2019-09-01", "primo mese da scaricare (BTCUSDT è quotato da 09/2019)"),
            )),
@@ -486,7 +486,9 @@ def avvia(id_: str, modo: str = "", origine: str = "pagina", attendi: bool = Fal
 
 # Serie in più per il motore del Lab (datalake/ofb_flip.py): si servono dalla stessa cartella, ma non sono export di
 # MultiCharts, quindi non stanno in MC_FILES e il lavoro "multicharts" non le tocca.
-SERIE_EXTRA = {"NQ_flip.csv"}
+# i perpetual (historical/perp_csv.py): solo lo storico, riscritto intero; il recente è ammesso perché il Lab lo
+# chiede sempre, e non c'è (404)
+SERIE_EXTRA = {"NQ_flip.csv"} | {f"{p}_{k}.csv" for p in S.UM_PERPS for k in ("1min", "recent")}
 
 
 def nome_ammesso(nome: str) -> bool:
