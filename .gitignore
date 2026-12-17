@@ -191,3 +191,6 @@ dashboard/node_modules/
 
 # macOS
 .DS_Store
+
+# datalake usa Poetry (poetry.lock): un uv.lock è un avanzo
+uv.lock
