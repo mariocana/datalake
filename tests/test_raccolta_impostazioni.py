@@ -70,7 +70,7 @@ def test_api(cartella):
     e = c.get("/api/raccolta").json()
     assert e["gruppi"] == raccolta.GRUPPI
     fred = next(l for l in e["lavori"] if l["id"] == "fred")
-    assert fred["gruppo"] == "Macro" and [k["nome"] for k in fred["chiavi"]] == ["FRED_API_KEY"]
+    assert fred["gruppo"] == "Fondamentali" and [k["nome"] for k in fred["chiavi"]] == ["FRED_API_KEY"]
     assert [f["chiave"] for f in fred["campi"]] == ["serie", "inizio"]
     r = c.put("/api/raccolta/weather/impostazioni", json={"valori": {"stati": ["KS", "OK"]}})
     assert r.status_code == 200 and r.json()["stati"] == ["KS", "OK"]

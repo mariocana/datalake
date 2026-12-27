@@ -51,7 +51,7 @@ ORA_DI_PARTENZA = (FERIALI, 8, 0)    # l'orario proposto a chi parte senza: rest
 sys.path.insert(0, str(PROGETTO / "applications"))
 import symbols as S  # noqa: E402  (i valori di partenza delle impostazioni)
 
-GRUPPI = ["Book prop", "Fondamentali", "Macro", "Crypto", "Grano", "Sistema"]
+GRUPPI = ["Book prop", "Fondamentali", "Forex & CFD", "Crypto", "Grano", "Sistema"]
 TIPI = ("testo", "numero", "data", "lista", "scelta", "si_no")
 
 
@@ -125,20 +125,20 @@ LAVORI: list[Lavoro] = [
            )),
     Lavoro("fred", "FRED (tassi USA)",
            "Treasury 10 e 2 anni, spread 10-2, Fed funds, inflazione attesa 10 anni",
-           _s("fred.py"), "Macro", chiavi=("FRED_API_KEY",), campi=(
+           _s("fred.py"), "Fondamentali", chiavi=("FRED_API_KEY",), campi=(
                Campo("serie", "Serie", "lista", list(S.FRED_SERIES), "codici FRED, es. DGS10, DFF (fred.stlouisfed.org)"),
                Campo("inizio", "Dal", "data", "2010-01-01", "riscarica sempre da qui"),
            )),
     Lavoro("dukascopy", "Dukascopy (FX, oro, indici)",
            "minuti bid/ask; poi silver macro_ohlcv",
-           _s("dukascopy.py", "macro_silver.py"), "Macro", campi=(
+           _s("dukascopy.py", "macro_silver.py"), "Forex & CFD", campi=(
                Campo("strumenti", "Strumenti", "scelta", [m.symbol for m in S.MACRO_INSTRUMENTS if m.duka],
                      opzioni=tuple(m.symbol for m in S.MACRO_INSTRUMENTS if m.duka)),
                _inizio("2026-01-01"),
            )),
     Lavoro("capital", "Capital.com (CFD)",
            "minuti dei CFD Capital.com; poi silver macro_ohlcv",
-           _s("capital.py", "macro_silver.py"), "Macro",
+           _s("capital.py", "macro_silver.py"), "Forex & CFD",
            chiavi=("CAPITAL_API_KEY", "CAPITAL_LOGIN", "CAPITAL_PASSWORD"), campi=(
                Campo("strumenti", "Strumenti", "scelta", list(_MACRO), opzioni=_MACRO),
                _inizio("2026-05-03"),
