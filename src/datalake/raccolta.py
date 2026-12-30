@@ -91,6 +91,10 @@ def _inizio(d: str, aiuto: str = "la prima volta; poi riprende dall'ultimo dato 
 
 _MACRO = tuple(m.symbol for m in S.MACRO_INSTRUMENTS)
 _STATI = tuple(S.WHEAT_STATES)
+# scelti di partenza, fissi: uno strumento nuovo in symbols si può spuntare, ma non entra da solo nei giri
+_DUKA_DI_PARTENZA = ["EURUSD", "GBPUSD", "XAUUSD", "SPX500", "WTI"]
+_CAPITAL_DI_PARTENZA = [*_DUKA_DI_PARTENZA, "WHEAT"]
+INCOMPLETO = 3       # codice di uscita di un passo che ha salvato solo una parte: i passi dopo girano lo stesso
 
 LAVORI: list[Lavoro] = [
     Lavoro("multicharts", "Barre MultiCharts",
@@ -132,15 +136,15 @@ LAVORI: list[Lavoro] = [
     Lavoro("dukascopy", "Dukascopy (FX, oro, indici)",
            "minuti bid/ask; poi silver macro_ohlcv",
            _s("dukascopy.py", "macro_silver.py"), "Forex & CFD", campi=(
-               Campo("strumenti", "Strumenti", "scelta", [m.symbol for m in S.MACRO_INSTRUMENTS if m.duka],
+               Campo("strumenti", "Strumenti", "scelta", _DUKA_DI_PARTENZA,
                      opzioni=tuple(m.symbol for m in S.MACRO_INSTRUMENTS if m.duka)),
-               _inizio("2026-01-01"),
+               _inizio("2026-01-01", "scarica i giorni che mancano da qui a ieri, buchi compresi"),
            )),
     Lavoro("capital", "Capital.com (CFD)",
            "minuti dei CFD Capital.com; poi silver macro_ohlcv",
            _s("capital.py", "macro_silver.py"), "Forex & CFD",
            chiavi=("CAPITAL_API_KEY", "CAPITAL_LOGIN", "CAPITAL_PASSWORD"), campi=(
-               Campo("strumenti", "Strumenti", "scelta", list(_MACRO), opzioni=_MACRO),
+               Campo("strumenti", "Strumenti", "scelta", _CAPITAL_DI_PARTENZA, opzioni=_MACRO),
                _inizio("2026-05-03"),
            )),
     Lavoro("binance", "Binance spot",
@@ -440,7 +444,10 @@ def _esegui(lav: Lavoro, modo: str, origine: str) -> None:
             for riga in p.stdout:
                 righe.append(riga.rstrip())
                 print(f"[{lav.id}] {riga.rstrip()}", flush=True)
-            if p.wait() != 0:
+            codice = p.wait()
+            if codice == INCOMPLETO:
+                esito = "incompleto"
+            elif codice != 0:
                 righe.append(f"uscito con {p.returncode}: i passi dopo non partono")
                 esito = "errore"
                 break

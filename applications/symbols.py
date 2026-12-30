@@ -30,16 +30,26 @@ class MacroInstrument:
     duka: str           # Dukascopy instrument code (empty when unavailable)
     capital: str        # Capital.com epic
     price_scale: float  # Dukascopy per-instrument decimal scaling
+    price_range: tuple[float, float] | None = None  # a day outside is a wrong scale or a broken file: not saved
 
+
+_FX = (0.3, 3.0)       # wide on purpose: they catch a wrong scale (x10, x100), not a market move
+_JPY = (50.0, 300.0)
 
 MACRO_INSTRUMENTS = [
-    MacroInstrument("EURUSD", "EURUSD",     "EURUSD",    100_000.0),
-    MacroInstrument("GBPUSD", "GBPUSD",     "GBPUSD",    100_000.0),
+    MacroInstrument("EURUSD", "EURUSD",     "EURUSD",    100_000.0, _FX),
+    MacroInstrument("GBPUSD", "GBPUSD",     "GBPUSD",    100_000.0, _FX),
     MacroInstrument("XAUUSD", "XAUUSD",     "GOLD",        1_000.0),
     MacroInstrument("SPX500", "USA500IDXUSD", "US500",       1_000.0),
     MacroInstrument("WTI",    "LIGHTCMDUSD",  "OIL_CRUDE",   1_000.0),
     # Wheat CFD - no Dukascopy history available; lives on Capital-only.
     MacroInstrument("WHEAT",  "",           "WHEAT",       1_000.0),
+    # The other FX majors: at the end, the order above is the one of the Raccolta defaults
+    MacroInstrument("USDJPY", "USDJPY",     "USDJPY",      1_000.0, _JPY),
+    MacroInstrument("USDCHF", "USDCHF",     "USDCHF",    100_000.0, _FX),
+    MacroInstrument("AUDUSD", "AUDUSD",     "AUDUSD",    100_000.0, _FX),
+    MacroInstrument("USDCAD", "USDCAD",     "USDCAD",    100_000.0, _FX),
+    MacroInstrument("NZDUSD", "NZDUSD",     "NZDUSD",    100_000.0, _FX),
 ]
 
 FRED_SERIES = ["DGS10", "DGS2", "T10Y2Y", "DFF", "T10YIE"]

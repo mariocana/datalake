@@ -61,7 +61,7 @@ def test_valori_sbagliati_non_salvano_niente(cartella, valori, errore):
 def test_un_valore_salvato_che_non_vale_piu_torna_di_partenza(cartella):
     raccolta.IMPOSTAZIONI.write_text(json.dumps({"capital": {"strumenti": ["TOLTO"], "inizio": "2026-06-01"}}))
     v = raccolta.impostazioni("capital")
-    assert v["strumenti"] == list(raccolta._MACRO) and v["inizio"] == "2026-06-01"
+    assert v["strumenti"] == raccolta._CAPITAL_DI_PARTENZA and v["inizio"] == "2026-06-01"
 
 
 def test_api(cartella):
