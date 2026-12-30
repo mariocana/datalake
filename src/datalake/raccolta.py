@@ -50,6 +50,7 @@ ORA_DI_PARTENZA = (FERIALI, 8, 0)    # l'orario proposto a chi parte senza: rest
 
 sys.path.insert(0, str(PROGETTO / "applications"))
 import symbols as S  # noqa: E402  (i valori di partenza delle impostazioni)
+import serie_motore  # noqa: E402
 
 GRUPPI = ["Book prop", "Fondamentali", "Forex & CFD", "Crypto", "Grano", "Sistema"]
 TIPI = ("testo", "numero", "data", "lista", "scelta", "si_no")
@@ -121,8 +122,8 @@ LAVORI: list[Lavoro] = [
                Campo("depositi", "13F per fondo", "numero", 3, "gli ultimi N trimestri"),
            )),
     Lavoro("cot", "COT",
-           "posizioni CFTC (uscita il venerdì) e posizionamento settimanale",
-           _s("cftc_cot.py", "cot_positioning.py"), "Fondamentali", ((5,), 9, 0), campi=(
+           "posizioni CFTC (uscita il venerdì), posizionamento settimanale e <SIMBOLO>_cot.csv per il motore del Lab",
+           [*_s("cftc_cot.py", "cot_positioning.py"), [str(STORICO / "genera_serie.py"), "cot"]], "Fondamentali", ((5,), 9, 0), campi=(
                Campo("strumenti", "Strumenti", "scelta", [c.symbol for c in S.COT_INSTRUMENTS],
                      opzioni=tuple(c.symbol for c in S.COT_INSTRUMENTS)),
                _inizio("1986-01-01"),
@@ -496,6 +497,8 @@ def avvia(id_: str, modo: str = "", origine: str = "pagina", attendi: bool = Fal
 # i perpetual (historical/perp_csv.py): solo lo storico, riscritto intero; il recente è ammesso perché il Lab lo
 # chiede sempre, e non c'è (404)
 SERIE_EXTRA = {"NQ_flip.csv"} | {f"{p}_{k}.csv" for p in S.UM_PERPS for k in ("1min", "recent")}
+# le serie esterne dichiarate in applications/serie_motore.py (historical/genera_serie.py)
+SERIE_EXTRA |= serie_motore.nomi_file()
 
 
 def nome_ammesso(nome: str) -> bool:

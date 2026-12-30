@@ -10,7 +10,8 @@ Vintage. Each report reflects positions as of Tuesday close but is only
 published the following Friday at 15:30 US Eastern. Stamping the row on
 the Tuesday would leak three days of future information into any join,
 so `timestamp` is the Friday release (Tuesday + 3 days, 15:30 ET,
-DST-aware, converted to UTC). The Tuesday is kept in `report_date`.
+DST-aware, converted to UTC). Since 2026-12-14 Monday and Wednesday data are
+published two days later (see SEMIWEEKLY_FROM). The Tuesday is kept in `report_date`.
 Holiday weeks (and government shutdowns) delay the release: those rows
 are stamped earlier than the real publication. Close enough for weekly
 features, but worth knowing.
@@ -25,7 +26,7 @@ comm_short, nonrept_long, nonrept_short.
 """
 import os
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import httpx
 import polars as pl
@@ -67,6 +68,10 @@ class CFTCCOTConnector(HistoricalConnector):
     TABLE_NAME = "cftc_cot"
     RELEASE_TIME_ET = "15:30"
     RELEASE_LAG_DAYS = 3  # Tuesday as-of -> Friday release
+    # Twice a week from 2026-12-16 (CFTC release 9336-26): Monday data -> Wednesday, Wednesday data -> Friday.
+    # A Tuesday as-of (holiday Wednesday) keeps the 3 days: stamping it later is the safe side.
+    SEMIWEEKLY_FROM = date(2026, 12, 14)
+    SEMIWEEKLY_LAG_DAYS = 2
 
     def __init__(self, app_token: str | None = None, pause_s: float = 0.4):
         self.app_token = app_token or os.getenv("CFTC_APP_TOKEN")
@@ -118,7 +123,9 @@ class CFTCCOTConnector(HistoricalConnector):
 
         df = df.with_columns(
             (
-                (pl.col("report_date") + pl.duration(days=self.RELEASE_LAG_DAYS)).cast(pl.Utf8)
+                (pl.col("report_date") + pl.duration(days=pl.when(
+                    (pl.col("report_date") >= self.SEMIWEEKLY_FROM) & pl.col("report_date").dt.weekday().is_in([1, 3])
+                ).then(self.SEMIWEEKLY_LAG_DAYS).otherwise(self.RELEASE_LAG_DAYS))).cast(pl.Utf8)
                 + f" {self.RELEASE_TIME_ET}"
             )
             .str.to_datetime(format="%Y-%m-%d %H:%M", time_zone="America/New_York")

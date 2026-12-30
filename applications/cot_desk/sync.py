@@ -97,6 +97,12 @@ def run_sync(only_ticker: str | None = None, progress=None) -> dict:
     fetch_out = _run("cftc_cot.py", [only_ticker] if only_ticker else [], say)
     say("Rebuilding silver + gold…")
     _run("cot_positioning.py", [], say)
+    say("Writing the COT series for the Lab…")
+    csv_error = None
+    try:
+        _run("genera_serie.py", ["cot"], say)
+    except RuntimeError as e:            # the desk data is updated anyway: report it, don't fail the sync
+        csv_error = str(e)
 
     errors = [m.groupdict() for m in map(_ERROR_RE.match, fetch_out) if m]
     status = data_status()
@@ -107,6 +113,8 @@ def run_sync(only_ticker: str | None = None, progress=None) -> dict:
         {"ticker": t, "error": f"no report for {status['expected']} (release delayed or wrong CFTC code)"}
         for t in status["stale"] if t not in failed
     ]
+    if csv_error:
+        errors.append({"ticker": "CSV Lab", "error": csv_error})
     return {
         "ok": not errors,
         "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
