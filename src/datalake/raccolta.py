@@ -122,7 +122,7 @@ LAVORI: list[Lavoro] = [
                Campo("depositi", "13F per fondo", "numero", 3, "gli ultimi N trimestri"),
            )),
     Lavoro("cot", "COT",
-           "posizioni CFTC (uscita il venerdì), posizionamento settimanale e <SIMBOLO>_cot.csv per il motore del Lab",
+           "posizioni CFTC, posizionamento settimanale e <SIMBOLO>_cot.csv per il motore del Lab",
            [*_s("cftc_cot.py", "cot_positioning.py"), [str(STORICO / "genera_serie.py"), "cot"]], "Fondamentali", ((5,), 9, 0), campi=(
                Campo("strumenti", "Strumenti", "scelta", [c.symbol for c in S.COT_INSTRUMENTS],
                      opzioni=tuple(c.symbol for c in S.COT_INSTRUMENTS)),

@@ -231,7 +231,8 @@ bronze:
       short (+ nc spreading) for 32 contracts (FX, crypto, index, rates,
       commodities), history since 1986. Positions are as of Tuesday
       (report_date) but stamped at the Friday 15:30 ET release, so joins
-      never see a report before it was public.
+      never see a report before it was public. From 2026-12-14 twice a
+      week: Monday and Wednesday data, published two days later.
       symbol = canonical ticker (EUR, GC, ES…), mapping in applications/symbols.py.
 
 silver:
@@ -542,6 +543,7 @@ gold:
     from: [silver/cftc_cot]
     transforms:
       - full rebuild from silver each run, one overwrite partitioned by symbol
+      - one report per week (datalake/cot_settimanale.py - from 2026-12-14 Monday reports stay in silver only)
       - week-over-week changes nc_long_chg / nc_short_chg / nc_net_chg
       - z26 / z52 + pct_rank_26 / pct_rank_52 of nc_net vs PRIOR weeks only (min 10)
       - category (FX / Crypto / Index / Rates / Commodity) from applications/symbols.py

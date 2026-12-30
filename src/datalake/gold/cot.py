@@ -1,5 +1,8 @@
 """Gold for CFTC Commitments of Traders (silver/cftc_cot -> gold/cot_positioning/1w).
 
+The input must already be one report per week (datalake.cot_settimanale):
+changes and windows count rows.
+
 Weekly positioning context per contract, ported from cot-analyzer's
 core.build_snapshots so the web app can read rows instead of recomputing:
 

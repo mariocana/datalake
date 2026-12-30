@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from deltalake import write_deltalake
 
+import serie_motore
 import datalake.bronze.ingest as bronze
 from datalake.bronze.connectors.cftc_cot import CFTCCOTConnector
 from datalake.config import BRONZE_ROOT
@@ -63,8 +64,14 @@ for inst in COT_INSTRUMENTS:
         print(f"[{inst.symbol}] up to date")
     else:
         df = bronze.add_partition_columns(df, symbol=inst.symbol)
-        write_deltalake(str(BRONZE_ROOT / TABLE), df.to_arrow(), mode="append", partition_by=["symbol"])
+        write_deltalake(str(BRONZE_ROOT / TABLE), df.to_arrow(), mode="append", partition_by=["symbol"],
+                        schema_mode="merge")          # aggiunge le colonne nuove; le righe vecchie restano null
         print(f"[{inst.symbol}] {len(df):,} weeks, last report {df['report_date'].max()}")
+        if last:                                     # non sul primo scaricamento di tutta la storia
+            for r in df.iter_rows(named=True):
+                avviso = serie_motore.ritardo_cot(r["report_date"], r["cftc_created_at"])
+                if avviso:
+                    print(f"[{inst.symbol}] {avviso}")
     time.sleep(connector.pause_s)  # be polite with Socrata
 
 if errors:

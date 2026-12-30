@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Callable
 from zoneinfo import ZoneInfo
 
+from datalake.cot_settimanale import asof_attesa, festivi_federali, settimane_doppie, tiene as tiene_cot
 from symbols import COT_INSTRUMENTS
 
 NEW_YORK = ZoneInfo("America/New_York")
@@ -39,6 +40,7 @@ class Serie:
     lavoro: str                                # il lavoro di raccolta che aggiorna la sorgente
     fonte: str
     tiene: Callable[[date], bool] = lambda asof: True      # quali date asof della sorgente entrano nella serie
+    avvisi: Callable[[list[date]], list[str]] = lambda asof: []     # sulle date entrate: il generatore li stampa
 
 
 def eccezioni(file: Path) -> dict[date, tuple[datetime, str]]:
@@ -57,23 +59,6 @@ def eccezioni(file: Path) -> dict[date, tuple[datetime, str]]:
 
 
 # ── COT legacy ────────────────────────────────────────────────────────────────
-
-def festivi_federali(anno: int) -> set[date]:
-    """Le festività federali USA (5 U.S.C. 6103), con lo spostamento da sabato/domenica."""
-    def nesimo(mese: int, giorno_sett: int, n: int) -> date:
-        d = date(anno, mese, 1)
-        return d + timedelta((giorno_sett - d.weekday()) % 7 + 7 * (n - 1))
-
-    memorial = date(anno, 5, 31) - timedelta(date(anno, 5, 31).weekday())
-    out = {nesimo(1, 0, 3), nesimo(2, 0, 3), memorial, nesimo(9, 0, 1), nesimo(10, 0, 2), nesimo(11, 3, 4)}
-    fissi = [(1, 1), (7, 4), (11, 11), (12, 25)] + ([(6, 19)] if anno >= 2021 else [])
-    for mese, giorno in fissi:
-        d = date(anno, mese, giorno)
-        out.add(d + timedelta({5: -1, 6: 1}.get(d.weekday(), 0)))
-    if date(anno + 1, 1, 1).weekday() == 5:          # Capodanno di sabato: si osserva il 31/12
-        out.add(date(anno, 12, 31))
-    return out
-
 
 def lavorativo(d: date) -> bool:
     return d.weekday() < 5 and d not in festivi_federali(d.year)
@@ -100,19 +85,26 @@ def disponibile_cot(asof: date) -> tuple[datetime, str]:
     return _ECCEZIONI_COT.get(asof) or nominale_cot(asof)
 
 
-# Dal 16/12/2026 la CFTC pubblica due volte a settimana (lunedì -> mercoledì, mercoledì -> venerdì). La serie `cot` resta
-# settimanale, come è stata misurata: dalle rilevazioni del 14/12/2026 si scartano quelle di lunedì. Una serie
-# semisettimanale sarebbe un'altra serie, con un altro nome.
-SEMISETTIMANALE_DAL = date(2026, 12, 14)
-# Lunedì da tenere: quella settimana il calendario CFTC non ha un secondo rapporto. Dicembre 2026 ha solo
-# 04, 11, 16, 18, 23, 30: nessuna uscita per mercoledì 23/12, resta lunedì 21/12.
-# https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm (letto il 30/12/2026).
-# Un elenco fisso, e non «l'ultimo della settimana»: la riga scritta a metà settimana poi sparirebbe.
-SOLO_LUNEDI = {date(2026, 12, 21)}
+def ultima_asof_disponibile(adesso: datetime) -> date:
+    """L'asof dell'ultimo rapporto settimanale che a `adesso` (con fuso) dovrebbe essere uscito, con la stessa
+    disponibilità della serie. Lo usa il desk COT per dire se i dati sono fermi."""
+    oggi = adesso.astimezone(NEW_YORK).date()
+    lunedi = oggi - timedelta(oggi.weekday())
+    while disponibile_cot(asof_attesa(lunedi))[0] > adesso:
+        lunedi -= timedelta(7)
+    return asof_attesa(lunedi)
 
 
-def tiene_cot(asof: date) -> bool:
-    return asof < SEMISETTIMANALE_DAL or asof.weekday() != 0 or asof in SOLO_LUNEDI
+def ritardo_cot(asof: date, caricato: datetime | None) -> str | None:
+    """Il testo dell'avviso se la CFTC ha caricato il rapporto dopo l'ora che la serie gli assegna (allora nel backtest
+    risulterebbe disponibile troppo presto e va aggiunto alle eccezioni), altrimenti None. `caricato`: con fuso."""
+    if caricato is None or asof < COT.dal or not tiene_cot(asof):
+        return None
+    atteso = disponibile_cot(asof)[0]
+    if caricato <= atteso + timedelta(hours=1):
+        return None
+    return (f"ATTENZIONE: {asof} caricato il {caricato.astimezone(NEW_YORK):%Y-%m-%d %H:%M} New York, la serie lo dà dal "
+            f"{atteso:%Y-%m-%d %H:%M}: aggiungilo ad applications/serie_eccezioni/cot.csv")
 
 
 _CFTC = {c.symbol: c.cftc_code for c in COT_INSTRUMENTS}
@@ -132,6 +124,7 @@ COT = Serie(
     lavoro="cot",
     fonte="CFTC, Commitments of Traders legacy, solo future (dataset 6dca-aqww)",
     tiene=tiene_cot,
+    avvisi=settimane_doppie,
 )
 
 SERIE: tuple[Serie, ...] = (COT,)

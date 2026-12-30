@@ -22,16 +22,22 @@ browser User-Agent and, if set in .env, CFTC_APP_TOKEN as X-App-Token
 
 Columns returned: timestamp (release UTC), report_date, cftc_code,
 market_name, open_interest, nc_long, nc_short, nc_spread, comm_long,
-comm_short, nonrept_long, nonrept_short.
+comm_short, nonrept_long, nonrept_short, cftc_created_at.
+
+cftc_created_at is Socrata's ":created_at", the moment the row was uploaded:
+an observed publication time, to spot late releases. It is real from
+2022-09-13 on (older rows were bulk loaded that day) and it is null in rows
+ingested before the column existed. Nothing uses it as `timestamp`.
 """
 import os
 import time
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 import httpx
 import polars as pl
 
 from datalake.bronze.base import HistoricalConnector
+from datalake.cot_settimanale import SEMISETTIMANALE_DAL
 from datalake.helper import to_utc
 
 _URL = "https://publicreporting.cftc.gov/resource/6dca-aqww.json"
@@ -60,6 +66,7 @@ SCHEMA = {
     "cftc_code":   pl.Utf8,
     "market_name": pl.Utf8,
     **{col: pl.Int64 for col in _FIELDS},
+    "cftc_created_at": pl.Datetime("us", "UTC"),
 }
 
 
@@ -70,7 +77,7 @@ class CFTCCOTConnector(HistoricalConnector):
     RELEASE_LAG_DAYS = 3  # Tuesday as-of -> Friday release
     # Twice a week from 2026-12-16 (CFTC release 9336-26): Monday data -> Wednesday, Wednesday data -> Friday.
     # A Tuesday as-of (holiday Wednesday) keeps the 3 days: stamping it later is the safe side.
-    SEMIWEEKLY_FROM = date(2026, 12, 14)
+    SEMIWEEKLY_FROM = SEMISETTIMANALE_DAL
     SEMIWEEKLY_LAG_DAYS = 2
 
     def __init__(self, app_token: str | None = None, pause_s: float = 0.4):
@@ -97,6 +104,7 @@ class CFTCCOTConnector(HistoricalConnector):
         offset = 0
         while True:
             page = self._get({
+                "$select": "*,:created_at",
                 "$where":  where,
                 "$order":  "report_date_as_yyyy_mm_dd ASC",
                 "$limit":  _PAGE_LIMIT,
@@ -117,9 +125,13 @@ class CFTCCOTConnector(HistoricalConnector):
                 "cftc_code":   [r.get("cftc_contract_market_code", symbol) for r in rows],
                 "market_name": [r.get("market_and_exchange_names") for r in rows],
                 **{col: [_pick_int(r, names) for r in rows] for col, names in _FIELDS.items()},
+                "cftc_created_at": [r.get(":created_at") for r in rows],
             },
-            schema_overrides={col: pl.Int64 for col in _FIELDS},
-        ).with_columns(pl.col("report_date").str.to_date("%Y-%m-%d"))
+            schema_overrides={**{col: pl.Int64 for col in _FIELDS}, "cftc_created_at": pl.Utf8},
+        ).with_columns(
+            pl.col("report_date").str.to_date("%Y-%m-%d"),
+            pl.col("cftc_created_at").str.to_datetime("%Y-%m-%dT%H:%M:%S%.fZ", time_zone="UTC", time_unit="us"),
+        )
 
         df = df.with_columns(
             (

@@ -8,9 +8,10 @@ pulled when you press SYNC (the first press downloads the full history).
     historical/cftc_cot.py         CFTC API -> bronze/cftc_cot (incremental)
     historical/cot_positioning.py  bronze -> silver/cftc_cot + gold/cot_positioning/1w
 
-COT release schedule: positions as of Tuesday, published the following
-Friday ~15:30 ET. A report is treated as reliably available on the
-Saturday after its Tuesday.
+Gold is weekly (datalake.cot_settimanale): Tuesday data up to 2026-12-08,
+then Wednesday data (the Monday report is left out), published on Friday
+~15:30 ET, later around holidays. The expected report and its release
+time are the ones of the Lab series (applications/serie_motore.py).
 """
 import re
 import subprocess
@@ -19,6 +20,7 @@ import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+import serie_motore
 import store
 from instruments import INSTRUMENTS
 
@@ -30,14 +32,10 @@ _ERROR_RE = re.compile(r"^\[(?P<ticker>[^\]]+)\] ERROR (?P<error>.*)$")
 # ---------------------------------------------------------------------------
 # Freshness check (no network — safe to call on every page load)
 # ---------------------------------------------------------------------------
-def latest_expected_report_date(today: date | None = None) -> date:
-    """The most recent COT report date that *should* already be published."""
-    today = today or date.today()
-    days_since_tue = (today.weekday() - 1) % 7  # Mon=0 … Sun=6, Tuesday=1
-    last_tue = today - timedelta(days=days_since_tue)
-    if today < last_tue + timedelta(days=4):
-        last_tue -= timedelta(days=7)
-    return last_tue
+def latest_expected_report_date(now: datetime | None = None) -> date:
+    """The weekly report date that *should* already be published (now: timezone-aware)."""
+    # one hour of margin: the CFTC upload is not instantaneous
+    return serie_motore.ultima_asof_disponibile((now or datetime.now(timezone.utc)) - timedelta(hours=1))
 
 
 def data_status() -> dict:
@@ -48,7 +46,9 @@ def data_status() -> dict:
     """
     expected = latest_expected_report_date()
     newest_by = store.newest_by_symbol()
-    stale = sorted(t for t in INSTRUMENTS if newest_by.get(t) is None or newest_by[t] < expected)
+    # by week, not by day: with a holiday the as-of moves by a day (e.g. Monday instead of Tuesday)
+    week = expected - timedelta(days=expected.weekday())
+    stale = sorted(t for t in INSTRUMENTS if newest_by.get(t) is None or newest_by[t] < week)
     newest = max(newest_by.values()) if newest_by else None
     return {
         "current": not stale,

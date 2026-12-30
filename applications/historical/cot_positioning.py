@@ -22,6 +22,7 @@ from deltalake import DeltaTable
 
 import datalake.gold.cot as gold_cot
 import datalake.silver.cot as silver_cot
+from datalake.cot_settimanale import settimane_doppie, tiene
 from datalake.bronze.connectors.cftc_cot import CFTCCOTConnector
 from datalake.config import BRONZE_ROOT
 from symbols import COT_INSTRUMENTS
@@ -39,8 +40,13 @@ meta = pl.DataFrame(
 
 bronze = pl.from_arrow(DeltaTable(BRONZE_PATH).to_pyarrow_table())
 silver = silver_cot.rebuild(bronze)
-gold = gold_cot.positioning(silver).join(meta, on="symbol", how="left")
+# il gold è settimanale: variazioni, z-score e percentili contano le righe, quindi i rapporti fuori serie si tolgono
+# prima (bronze e silver li tengono). L'ora di caricamento CFTC resta lì: non è un dato di posizionamento.
+settimanali = silver.filter(pl.col("report_date").map_elements(tiene, return_dtype=pl.Boolean))
+gold = gold_cot.positioning(settimanali.drop("cftc_created_at", strict=False)).join(meta, on="symbol", how="left")
 gold_cot.save(gold)
+for avviso in settimane_doppie(settimanali["report_date"].unique().to_list()):
+    print(avviso)
 
 last = gold.group_by("symbol").agg(pl.all().sort_by("timestamp").last())
 by_symbol = {r["symbol"]: r for r in last.iter_rows(named=True)}

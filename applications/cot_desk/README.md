@@ -15,7 +15,8 @@ CFTC API ──▶ historical/cftc_cot.py ──▶ bronze/cftc_cot
 ```
 
 - No scheduled job: press **SYNC** in the UI. It checks whether a new
-  report should exist (published Friday 15:30 ET) and, only if gold is
+  weekly report should exist (published Friday ~15:30 ET, later around
+  holidays) and, only if gold is
   stale, runs the two scripts above. The first press downloads the full
   history since 1986 (about a minute).
 
@@ -26,6 +27,13 @@ From `datalake`:
 ```bash
 .venv/bin/python applications/cot_desk/app.py                # http://127.0.0.1:5050, then SYNC
 ```
+
+Gold is weekly. Since 2026-12-16 the CFTC publishes twice a week: the Monday
+report stays in bronze/silver and is left out of gold
+(`src/datalake/cot_settimanale.py`, with the
+Tuesday report too when the Monday of that week is a federal holiday), so z-scores, percentiles and weekly
+changes keep comparing weeks. Around the switch the step is not exactly 7
+days (8, 5 and 9 days for 2026-12-16, -21 and -30).
 
 The scripts also run by hand, without the UI:
 

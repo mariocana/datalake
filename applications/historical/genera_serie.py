@@ -100,6 +100,8 @@ def genera(serie: SM.Serie, data_root: Path = DATA_ROOT) -> list[str]:
         except Exception as e:                       # noqa: BLE001 - gli altri simboli vanno avanti
             errori.append(f"{simbolo}_{serie.nome}.csv NON aggiornato: {e}")
             continue
+        for avviso in serie.avvisi([r[1] for r in dati]):
+            print(f"{dest.name}: {avviso}")
         stimate = sum(r[3] == "stimata" for r in dati)
         eta = (date.today() - dati[-1][0].date()).days
         print(f"{dest.name}: {len(dati)} righe, asof {dati[0][1]} -> {dati[-1][1]}, ultimo rilascio "
